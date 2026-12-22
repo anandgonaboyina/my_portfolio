@@ -32,13 +32,17 @@ export default async function HomePage() {
                             aria-hidden="true"
                             className="w-full h-full object-cover object-center"
                         />
-                        {/* Directional dark scrim: protects left text legibility while showcasing the right desk/monitors */}
+                        {/* Directional dark scrim + silky bottom fade into the white Tech Stack section (no hard seam) */}
                         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/55 to-slate-950/15" />
-                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
+                        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-white via-white/55 to-transparent" />
                     </div>
                 )}
 
-                <div className="relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 pt-0 pb-7 lg:py-16 z-10">
+                <div
+                    className={`relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 pt-0 pb-7 z-10 ${
+                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-28" : "lg:py-16"
+                    }`}
+                >
                     {!profile.heroBannerUrl && (
                         <>
                             <div className="hero-blob w-52 h-52 sm:w-72 sm:h-72 lg:w-96 lg:h-96 bg-blue-400/20 top-4 left-4" />
@@ -316,7 +320,12 @@ export default async function HomePage() {
             </section>
 
             {/* Compact Tech Stack Section */}
-            <section id="tech-stack" className="scroll-mt-16 relative bg-white py-8 sm:py-12 lg:py-14 border-y border-gray-100 z-10">
+            <section
+                id="tech-stack"
+                className={`scroll-mt-16 relative bg-white py-8 sm:py-12 lg:py-14 border-b border-gray-100 z-10 ${
+                    profile.heroBannerUrl ? "lg:border-t-0" : "border-t"
+                }`}
+            >
                 <div className="max-w-7xl mx-auto px-4 sm:px-6">
                     <FadeIn>
                         <div className="text-center mb-5 sm:mb-8">
