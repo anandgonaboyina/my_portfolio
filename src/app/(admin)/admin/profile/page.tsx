@@ -35,6 +35,7 @@ export default function AdminProfilePage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [savedAvatarIds, setSavedAvatarIds] = useState<Set<string>>(new Set());
+    const [savedBannerIds, setSavedBannerIds] = useState<Set<string>>(new Set());
     const [typewriterText, setTypewriterText] = useState("");
     const [profile, setProfile] = useState<SiteProfileDTO>({
         key: "primary",
@@ -47,6 +48,8 @@ export default function AdminProfilePage() {
         galleryIntro: "",
         avatarUrl: "",
         avatarPublicId: "",
+        heroBannerUrl: "",
+        heroBannerPublicId: "",
         resumeUrl: "",
         email: "",
         socialLinks: [],
@@ -68,6 +71,9 @@ export default function AdminProfilePage() {
                 setTypewriterText((data.typewriterStrings || []).join("\n"));
                 if (data.avatarPublicId) {
                     setSavedAvatarIds(new Set([data.avatarPublicId]));
+                }
+                if (data.heroBannerPublicId) {
+                    setSavedBannerIds(new Set([data.heroBannerPublicId]));
                 }
             })
             .catch((err) => {
@@ -108,6 +114,15 @@ export default function AdminProfilePage() {
             ...prev,
             avatarUrl: first?.url || "",
             avatarPublicId: first?.publicId || "",
+        }));
+    };
+
+    const handleBannerChange = (items: ProjectMediaDTO[]) => {
+        const first = items[0];
+        setProfile((prev) => ({
+            ...prev,
+            heroBannerUrl: first?.url || "",
+            heroBannerPublicId: first?.publicId || "",
         }));
     };
 
@@ -159,6 +174,9 @@ export default function AdminProfilePage() {
                 sections: { ...EMPTY_SECTIONS, ...(data.sections || {}) },
             });
             setSavedAvatarIds(data.avatarPublicId ? new Set([data.avatarPublicId]) : new Set());
+            setSavedBannerIds(
+                data.heroBannerPublicId ? new Set([data.heroBannerPublicId]) : new Set()
+            );
             toast.success("Site content updated live!");
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to save site content.");
@@ -182,6 +200,18 @@ export default function AdminProfilePage() {
                   publicId: profile.avatarPublicId || "",
                   resourceType: "image",
                   caption: "Profile Avatar",
+                  isCover: true,
+              },
+          ]
+        : [];
+
+    const bannerMedia: ProjectMediaDTO[] = profile.heroBannerUrl
+        ? [
+              {
+                  url: profile.heroBannerUrl,
+                  publicId: profile.heroBannerPublicId || "",
+                  resourceType: "image",
+                  caption: "Desktop Hero Banner",
                   isCover: true,
               },
           ]
@@ -313,6 +343,24 @@ export default function AdminProfilePage() {
                             multiple={false}
                             allowVideo={false}
                             savedPublicIds={savedAvatarIds}
+                            onImmediateRemoveSessionUpload={handleCleanupSessionUpload}
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Optional Desktop Hero Background Banner
+                        </label>
+                        <p className="text-[11px] text-slate-500 mb-2">
+                            Shown softly behind the Hero on desktop only (mobile keeps the clean gradient). Leave empty to use the default background.
+                        </p>
+                        <MediaUploader
+                            items={bannerMedia}
+                            onChange={handleBannerChange}
+                            target="profile"
+                            multiple={false}
+                            allowVideo={false}
+                            savedPublicIds={savedBannerIds}
                             onImmediateRemoveSessionUpload={handleCleanupSessionUpload}
                         />
                     </div>

@@ -26,6 +26,8 @@ export const SEED_SITE_PROFILE: Omit<SiteProfileDTO, "id" | "updatedAt"> = {
         "My work doesn't stop at a standard IDE. Between wiring up microcontrollers, modding Android systems (rooting, custom ROMs & OS tinkering), editing visuals, and exploring everyday tech—I love pushing tools and systems to their absolute limits.",
     avatarUrl: "/profile.jpeg",
     avatarPublicId: "",
+    heroBannerUrl: "",
+    heroBannerPublicId: "",
     resumeUrl: "",
     email: "anandgonaboyina@gmail.com",
     resourcesVisibility: "hidden",

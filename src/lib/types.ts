@@ -128,6 +128,8 @@ export interface SiteProfileDTO {
     galleryIntro: string;
     avatarUrl: string;
     avatarPublicId?: string;
+    heroBannerUrl: string;
+    heroBannerPublicId?: string;
     resumeUrl: string;
     email: string;
     socialLinks: SocialLinkDTO[];

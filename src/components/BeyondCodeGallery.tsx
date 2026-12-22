@@ -183,7 +183,7 @@ export default function BeyondCodeGallery({
                 (horizontal stays horizontal, vertical stays vertical, compact scale). */}
             <div
                 className={`masonry-grid ${
-                    compact ? "columns-2" : "columns-2 sm:columns-3 lg:columns-4"
+                    compact ? "columns-2 lg:columns-3" : "columns-2 sm:columns-3 lg:columns-4"
                 }`}
             >
                 {filtered.map((item, idx) => (

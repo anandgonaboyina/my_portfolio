@@ -189,6 +189,8 @@ export const siteProfilePayloadSchema = z.object({
     galleryIntro: z.string().trim().max(1000).default(""),
     avatarUrl: optionalUrl,
     avatarPublicId: z.string().trim().default(""),
+    heroBannerUrl: optionalUrl,
+    heroBannerPublicId: z.string().trim().default(""),
     resumeUrl: optionalUrl,
     email: z.string().trim().email("Must be a valid email address").or(z.literal("")).default(""),
     socialLinks: z.array(socialLinkSchema).default([]),

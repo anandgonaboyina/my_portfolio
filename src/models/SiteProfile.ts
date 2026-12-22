@@ -17,6 +17,8 @@ export interface ISiteProfile {
     galleryIntro: string;
     avatarUrl: string;
     avatarPublicId: string;
+    heroBannerUrl: string;
+    heroBannerPublicId: string;
     resumeUrl: string;
     email: string;
     socialLinks: SocialLinkDTO[];
@@ -85,6 +87,8 @@ const SiteProfileSchema = new Schema<ISiteProfile>(
         galleryIntro: { type: String, default: "", trim: true },
         avatarUrl: { type: String, default: "/profile.jpeg", trim: true },
         avatarPublicId: { type: String, default: "", trim: true },
+        heroBannerUrl: { type: String, default: "", trim: true },
+        heroBannerPublicId: { type: String, default: "", trim: true },
         resumeUrl: { type: String, default: "", trim: true },
         email: { type: String, default: "", trim: true },
         socialLinks: { type: [SocialLinkSchema], default: [] },
@@ -102,7 +106,8 @@ const SiteProfileSchema = new Schema<ISiteProfile>(
 if (
     mongoose.models.SiteProfile &&
     (!mongoose.models.SiteProfile.schema.path("resourcesVisibility") ||
-        !mongoose.models.SiteProfile.schema.path("sections"))
+        !mongoose.models.SiteProfile.schema.path("sections") ||
+        !mongoose.models.SiteProfile.schema.path("heroBannerUrl"))
 ) {
     delete mongoose.models.SiteProfile;
 }

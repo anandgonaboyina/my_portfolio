@@ -124,6 +124,8 @@ export function serializeSiteProfile(doc: Record<string, unknown>): SiteProfileD
         galleryIntro: gallerySubtitle,
         avatarUrl: String(doc.avatarUrl || SEED_SITE_PROFILE.avatarUrl),
         avatarPublicId: String(doc.avatarPublicId || ""),
+        heroBannerUrl: String(doc.heroBannerUrl || ""),
+        heroBannerPublicId: String(doc.heroBannerPublicId || ""),
         resumeUrl: String(doc.resumeUrl || ""),
         email: String(doc.email || SEED_SITE_PROFILE.email),
         socialLinks: rawLinks.map((l) => {

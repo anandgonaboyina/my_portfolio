@@ -22,15 +22,33 @@ export default async function HomePage() {
 
     return (
         <div className="relative min-h-screen bg-gradient-to-br from-indigo-50 via-white to-blue-50 text-[var(--foreground)] font-sans overflow-x-clip pb-12">
-            {/* Compact Mobile-First Hero */}
-            <section id="hero" className="scroll-mt-20 relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
-                <div className="hero-blob w-52 h-52 sm:w-72 sm:h-72 lg:w-96 lg:h-96 bg-blue-400/20 top-4 left-4" />
-                <div
-                    className="hero-blob w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 bg-purple-400/20 bottom-4 right-4"
-                    style={{ animationDelay: "2s" }}
-                />
+            {/* Compact Mobile-First Hero (+ Optional Desktop-Only Background Banner) */}
+            <section id="hero" className="scroll-mt-20 relative overflow-hidden">
+                {profile.heroBannerUrl && (
+                    <div className="hidden lg:block absolute inset-0 z-0 pointer-events-none">
+                        <img
+                            src={profile.heroBannerUrl}
+                            alt=""
+                            aria-hidden="true"
+                            className="w-full h-full object-cover object-center opacity-35"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-50/95 via-white/85 to-indigo-50/60" />
+                        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent" />
+                    </div>
+                )}
 
-                <div className="relative z-10 flex flex-col-reverse lg:flex-row items-center gap-5 sm:gap-8 lg:gap-16">
+                <div className="relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-7 sm:py-10 lg:py-16 z-10">
+                    {!profile.heroBannerUrl && (
+                        <>
+                            <div className="hero-blob w-52 h-52 sm:w-72 sm:h-72 lg:w-96 lg:h-96 bg-blue-400/20 top-4 left-4" />
+                            <div
+                                className="hero-blob w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 bg-purple-400/20 bottom-4 right-4"
+                                style={{ animationDelay: "2s" }}
+                            />
+                        </>
+                    )}
+
+                    <div className="relative z-10 flex flex-col-reverse lg:flex-row items-center gap-4 sm:gap-7 lg:gap-16">
                     <div className="flex-1 min-w-0 space-y-3.5 sm:space-y-5 text-center lg:text-left">
                         {(profile.availabilityBadge || profile.location) && (
                             <FadeIn delay={20}>
@@ -178,11 +196,23 @@ export default async function HomePage() {
                         </FadeIn>
                     </div>
 
-                    {/* Compact avatar on mobile, gracefully scaled on desktop */}
-                    <FadeIn delay={120} direction="left" className="flex-shrink-0 relative">
-                        <div className="w-24 h-24 sm:w-32 sm:h-32 md:w-52 md:h-52 lg:w-80 lg:h-80 relative z-10">
+                    {/* Enlarged rounded-square photo with bottom gradient fade on MOBILE;
+                        classic circular avatar with rotating ring on DESKTOP */}
+                    <FadeIn delay={120} direction="left" className="flex-shrink-0 relative w-full max-w-[260px] sm:max-w-[300px] lg:w-auto lg:max-w-none">
+                        {/* Mobile-only enlarged rounded-square portrait */}
+                        <div className="lg:hidden relative w-full aspect-[4/3.8] rounded-3xl overflow-hidden shadow-[0_18px_40px_rgba(30,58,138,0.22)] border-2 border-white bg-slate-200">
+                            <img
+                                src={profile.avatarUrl || "/profile.jpeg"}
+                                alt={`${profile.name} Profile`}
+                                className="w-full h-full object-cover object-top"
+                            />
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/55 via-slate-900/15 to-transparent" />
+                        </div>
+
+                        {/* Desktop-only circular avatar with rotating ring */}
+                        <div className="hidden lg:block w-80 h-80 relative z-10">
                             <div className="absolute inset-0 rounded-full border-2 border-blue-400/50 avatar-ring" />
-                            <div className="absolute inset-1.5 sm:inset-2.5 lg:inset-3.5 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-xl avatar-pulse bg-gray-200">
+                            <div className="absolute inset-3.5 rounded-full overflow-hidden border-4 border-white shadow-xl avatar-pulse bg-gray-200">
                                 <img
                                     src={profile.avatarUrl || "/profile.jpeg"}
                                     alt={`${profile.name} Profile`}
@@ -191,6 +221,7 @@ export default async function HomePage() {
                             </div>
                         </div>
                     </FadeIn>
+                </div>
                 </div>
             </section>
 
@@ -240,7 +271,7 @@ export default async function HomePage() {
                         {homeProjects.length === 0 ? (
                             <p className="text-gray-400 text-sm">No projects added yet.</p>
                         ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                            <div className="columns-2 gap-2.5 sm:gap-4">
                                 {homeProjects.map((project) => (
                                     <ProjectCard key={project.id} project={project} />
                                 ))}

@@ -41,6 +41,12 @@ export async function PUT(req: Request) {
             parsed.data.avatarPublicId ||
             extractCloudinaryPublicId(parsed.data.avatarUrl) ||
             "";
+        const oldBannerPublicId =
+            existing?.heroBannerPublicId || extractCloudinaryPublicId(existing?.heroBannerUrl);
+        const newBannerPublicId =
+            parsed.data.heroBannerPublicId ||
+            extractCloudinaryPublicId(parsed.data.heroBannerUrl) ||
+            "";
 
         const updated = await SiteProfile.findOneAndUpdate(
             { key: "primary" },
@@ -50,6 +56,7 @@ export async function PUT(req: Request) {
                     ...parsed.data,
                     galleryIntro: parsed.data.sections.gallerySubtitle || parsed.data.galleryIntro,
                     avatarPublicId: newAvatarPublicId,
+                    heroBannerPublicId: newBannerPublicId,
                 },
             },
             { upsert: true, returnDocument: "after", strict: false }
@@ -57,6 +64,9 @@ export async function PUT(req: Request) {
 
         if (oldAvatarPublicId && oldAvatarPublicId !== newAvatarPublicId) {
             await destroyCloudinaryMedia({ publicId: oldAvatarPublicId, resourceType: "image" });
+        }
+        if (oldBannerPublicId && oldBannerPublicId !== newBannerPublicId) {
+            await destroyCloudinaryMedia({ publicId: oldBannerPublicId, resourceType: "image" });
         }
 
         revalidatePath("/", "layout");

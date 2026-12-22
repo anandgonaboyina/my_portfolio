@@ -68,7 +68,7 @@ export default function ProjectsCatalog({ projects }: { projects: ProjectDTO[] }
                     No matching projects found.
                 </p>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+                <div className="columns-2 lg:columns-3 gap-2.5 sm:gap-5">
                     {filtered.map((project) => (
                         <ProjectCard key={project.id} project={project} />
                     ))}
