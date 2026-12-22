@@ -183,7 +183,7 @@ export default function BeyondCodeGallery({
                 (horizontal stays horizontal, vertical stays vertical, compact scale). */}
             <div
                 className={`masonry-grid ${
-                    compact ? "columns-2 lg:columns-3" : "columns-2 sm:columns-3 lg:columns-4"
+                    compact ? "columns-2" : "columns-2 sm:columns-3 lg:columns-4"
                 }`}
             >
                 {filtered.map((item, idx) => (
@@ -221,7 +221,7 @@ export default function BeyondCodeGallery({
                         </span>
 
                         {/* Always-visible clean bottom gradient caption bar */}
-                        <div className="gallery-card-overlay absolute inset-x-0 bottom-0 pt-10 pb-2 px-2 sm:pt-12 sm:pb-2.5 sm:px-3 bg-gradient-to-t from-black/88 via-black/48 to-transparent text-white">
+                        <div className="gallery-card-overlay absolute inset-x-0 bottom-0 pt-7 pb-2 px-2 sm:pt-9 sm:pb-2.5 sm:px-3 bg-gradient-to-t from-black/82 via-black/42 to-transparent text-white">
                             <div className="gallery-card-caption">
                                 <h3 className="text-[11px] sm:text-xs font-bold leading-snug line-clamp-2">
                                     {item.title}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Film, Maximize2, X } from "lucide-react";
 import type { ProjectMediaDTO } from "@/lib/types";
@@ -14,10 +14,16 @@ export default function ProjectMediaViewer({
 }) {
     const [activeIdx, setActiveIdx] = useState(0);
     const [lightboxOpen, setLightboxOpen] = useState(false);
+    // Hydration-safe mount check prevents mismatches when browser video-speed extensions
+    // (e.g. PlayBackRatePanelYPSC) inject controls around <video> before React hydrates.
+    const mounted = useSyncExternalStore(
+        () => () => {},
+        () => true,
+        () => false
+    );
 
     if (!media || media.length === 0) return null;
 
-    // Show cover first if marked
     const sorted = [...media].sort((a, b) => Number(b.isCover) - Number(a.isCover));
     const current = sorted[activeIdx] || sorted[0];
 
@@ -28,16 +34,26 @@ export default function ProjectMediaViewer({
         <div className="space-y-4">
             {/* Main Stage */}
             <div className="relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 bg-slate-950">
-                <div className="relative aspect-[16/10] w-full flex items-center justify-center">
+                <div
+                    suppressHydrationWarning
+                    className="relative aspect-[16/10] w-full flex items-center justify-center"
+                >
                     {current.resourceType === "video" ? (
-                        <video
-                            key={current.url}
-                            src={current.url}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            className="w-full h-full object-contain"
-                        />
+                        mounted ? (
+                            <video
+                                key={current.url}
+                                src={current.url}
+                                controls
+                                playsInline
+                                preload="metadata"
+                                suppressHydrationWarning
+                                className="w-full h-full object-contain"
+                            />
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center text-slate-400">
+                                <Film className="w-8 h-8" />
+                            </div>
+                        )
                     ) : (
                         <img
                             src={current.url}
@@ -119,7 +135,7 @@ export default function ProjectMediaViewer({
             {/* Fullscreen Lightbox (rendered in portal above sticky navbar) */}
             {lightboxOpen &&
                 current.resourceType === "image" &&
-                typeof document !== "undefined" &&
+                mounted &&
                 createPortal(
                     <div
                         className="fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4"
