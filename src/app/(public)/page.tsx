@@ -24,11 +24,11 @@ export default async function HomePage() {
     const homeGallery = (pinnedGallery.length > 0 ? pinnedGallery : galleryItems).slice(0, 6);
 
     return (
-        <div className="relative min-h-screen bg-slate-950 text-slate-100 font-sans overflow-x-clip pb-12">
-            {/* Compact Mobile-First Hero (+ Seamless Multi-Stop Banner Dissolve into slate-950) */}
+        <div className="relative min-h-screen bg-white text-slate-900 font-sans overflow-x-clip">
+            {/* Compact Light Hero (+ Subtle Left & Bottom White Feather over Bright Banner) */}
             <section
                 id="hero"
-                className="scroll-mt-20 relative overflow-hidden bg-slate-950"
+                className="scroll-mt-20 relative overflow-hidden bg-white"
             >
                 {profile.heroBannerUrl && (
                     <div
@@ -37,56 +37,54 @@ export default async function HomePage() {
                             backgroundImage: `url("${profile.heroBannerUrl}")`,
                         }}
                     >
-                        {/* Left/center dark scrim for sharp white text */}
+                        {/* Subtle left white feather for crisp dark typography */}
                         <div
                             className="absolute inset-0"
                             style={{
                                 background:
-                                    "linear-gradient(90deg, rgba(2,6,23,0.90) 0%, rgba(2,6,23,0.68) 42%, rgba(2,6,23,0.32) 75%, rgba(2,6,23,0.52) 100%)",
+                                    "linear-gradient(90deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0) 70%)",
                             }}
                         />
-                        {/* Eased multi-stop dissolve directly into #020617 (slate-950) */}
+                        {/* Subtle bottom white feather dissolving seamlessly into #tech-stack */}
                         <div
-                            className="absolute inset-x-0 bottom-0 h-[50%]"
+                            className="absolute inset-0"
                             style={{
                                 background:
-                                    "linear-gradient(to bottom, rgba(2,6,23,0) 0%, rgba(2,6,23,0.18) 28%, rgba(2,6,23,0.55) 58%, rgba(2,6,23,0.88) 82%, #020617 100%)",
+                                    "linear-gradient(to bottom, rgba(255,255,255,0) 55%, rgba(255,255,255,0.8) 85%, #ffffff 100%)",
                             }}
                         />
-                        {/* Subtle bottom seal to eliminate sub-pixel seams */}
-                        <div className="absolute inset-x-0 -bottom-px h-2 bg-slate-950" />
                     </div>
                 )}
 
                 <div
                     className={`relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 pt-0 pb-7 z-10 ${
-                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-28" : "lg:py-16"
+                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-24" : "lg:py-16"
                     }`}
                 >
                     {!profile.heroBannerUrl && (
                         <>
-                            <div className="hero-blob w-52 h-52 sm:w-72 sm:h-72 lg:w-96 lg:h-96 bg-sky-500/15 top-4 left-4" />
+                            <div className="hero-blob w-52 h-52 sm:w-72 sm:h-72 lg:w-96 lg:h-96 bg-blue-400/20 top-4 left-4" />
                             <div
-                                className="hero-blob w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 bg-violet-500/15 bottom-4 right-4"
+                                className="hero-blob w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 bg-purple-400/20 bottom-4 right-4"
                                 style={{ animationDelay: "2s" }}
                             />
                         </>
                     )}
 
                     <div className="relative z-10 flex flex-col-reverse lg:flex-row items-center gap-0 lg:gap-16">
-                        <div className="flex-1 min-w-0 -mt-10 lg:mt-0 relative z-20 space-y-3.5 sm:space-y-4 text-center lg:text-left text-white">
+                        <div className="flex-1 min-w-0 -mt-10 lg:mt-0 relative z-20 space-y-3.5 sm:space-y-4 text-center lg:text-left">
                             {(profile.availabilityBadge || profile.location) && (
                                 <FadeIn delay={20}>
                                     <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
                                         {profile.availabilityBadge && (
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold backdrop-blur-sm bg-emerald-500/15 border-emerald-400/35 text-emerald-200">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                                 {profile.availabilityBadge}
                                             </span>
                                         )}
                                         {profile.location && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold backdrop-blur-sm bg-white/10 border-white/15 text-slate-200">
-                                                <MapPin className="w-3 h-3 text-sky-300" />
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-slate-200 text-slate-600 text-[11px] font-semibold backdrop-blur-sm">
+                                                <MapPin className="w-3 h-3 text-blue-500" />
                                                 {profile.location}
                                             </span>
                                         )}
@@ -95,16 +93,16 @@ export default async function HomePage() {
                             )}
 
                             <FadeIn delay={60}>
-                                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] text-white drop-shadow-sm">
+                                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] text-slate-900">
                                     Hi, I&apos;m{" "}
-                                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-violet-400">
+                                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
                                         {profile.name}.
                                     </span>
                                 </h1>
                             </FadeIn>
 
                             <FadeIn delay={140}>
-                                <h2 className="text-base sm:text-2xl lg:text-3xl font-semibold min-h-7 sm:min-h-9 text-slate-200">
+                                <h2 className="text-base sm:text-2xl lg:text-3xl font-semibold min-h-7 sm:min-h-9 text-slate-700">
                                     <Typewriter
                                         strings={
                                             profile.typewriterStrings.length > 0
@@ -116,7 +114,7 @@ export default async function HomePage() {
                             </FadeIn>
 
                             <FadeIn delay={220}>
-                                <p className="text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 text-slate-300">
+                                <p className="text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 text-slate-600">
                                     {profile.bio}
                                 </p>
                             </FadeIn>
@@ -125,7 +123,7 @@ export default async function HomePage() {
                                 <div className="flex flex-wrap gap-2 sm:gap-3 justify-center lg:justify-start">
                                     <Link
                                         href="/projects"
-                                        className="group relative inline-flex items-center justify-center px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-white rounded-full overflow-hidden transition-all hover:scale-[1.03] shadow-md bg-blue-600 hover:bg-blue-500"
+                                        className="group relative inline-flex items-center justify-center px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-white bg-slate-900 rounded-full overflow-hidden transition-all hover:scale-[1.03] hover:shadow-[0_0_20px_rgba(37,99,235,0.3)]"
                                     >
                                         <span className="absolute inset-0 w-full h-full bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-out" />
                                         <span className="relative flex items-center justify-center gap-1.5 whitespace-nowrap">
@@ -149,11 +147,11 @@ export default async function HomePage() {
                                     {profile.email && (
                                         <a
                                             href={`mailto:${profile.email}`}
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold backdrop-blur-sm border rounded-full transition-all shadow-sm text-white bg-white/10 border-white/20 hover:bg-white/20"
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-200 rounded-full transition-all hover:bg-slate-50 hover:border-slate-300 shadow-sm"
                                         >
                                             Hire Me
                                             <svg
-                                                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300"
+                                                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600"
                                                 fill="none"
                                                 stroke="currentColor"
                                                 viewBox="0 0 24 24"
@@ -173,7 +171,7 @@ export default async function HomePage() {
                                             href={profile.resumeUrl}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold border rounded-full transition-all backdrop-blur-sm text-sky-100 bg-sky-500/20 border-sky-300/35 hover:bg-sky-500/30"
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full hover:bg-blue-100 transition-all"
                                         >
                                             <FileText className="w-3.5 h-3.5" />
                                             Resume
@@ -183,7 +181,7 @@ export default async function HomePage() {
                                     {profile.resourcesVisibility !== "hidden" && (
                                         <Link
                                             href="/resources"
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold border rounded-full transition-all backdrop-blur-sm text-violet-100 bg-violet-500/20 border-violet-300/35 hover:bg-violet-500/30"
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 transition-all"
                                         >
                                             <BookOpen className="w-3.5 h-3.5" />
                                             Resources
@@ -198,7 +196,7 @@ export default async function HomePage() {
 
                                 {profile.socialLinks.length > 0 && (
                                     <div className="flex items-center justify-center lg:justify-start gap-2.5">
-                                        <span className="font-bold text-[11px] uppercase tracking-wider hidden sm:block text-slate-400">
+                                        <span className="font-bold text-[11px] uppercase tracking-wider hidden sm:block text-slate-500">
                                             Connect:
                                         </span>
                                         <div className="flex items-center gap-2">
@@ -210,7 +208,7 @@ export default async function HomePage() {
                                                     rel={link.url.startsWith("mailto:") ? undefined : "noopener noreferrer"}
                                                     title={link.label}
                                                     aria-label={link.label}
-                                                    className="p-2 border rounded-full transition shadow-sm backdrop-blur-sm border-white/15 bg-white/10 text-slate-200 hover:bg-white/20 hover:border-white/35 hover:text-white"
+                                                    className="p-2 border border-slate-200 rounded-full text-slate-600 bg-white/90 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition shadow-sm"
                                                 >
                                                     <SocialIcon platform={link.platform} />
                                                 </a>
@@ -228,7 +226,7 @@ export default async function HomePage() {
                             direction="none"
                             className="flex-shrink-0 relative w-[calc(100%+2rem)] -mx-4 sm:w-[calc(100%+3rem)] sm:-mx-6 lg:w-auto lg:mx-0"
                         >
-                            {/* Mobile: edge-to-edge frameless photo melting into slate-950 */}
+                            {/* Mobile: edge-to-edge frameless photo melting into #ffffff */}
                             <div className="lg:hidden relative w-full aspect-[4/3.6] sm:aspect-[16/10] overflow-hidden">
                                 <img
                                     src={profile.avatarUrl || "/profile.jpeg"}
@@ -236,15 +234,15 @@ export default async function HomePage() {
                                     className="w-full h-full object-cover object-[50%_20%]"
                                 />
                                 {/* Top feather into navbar */}
-                                <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/50 to-transparent" />
-                                {/* Seamless bottom fade into slate-950 */}
-                                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-950 via-slate-950/75 to-transparent" />
+                                <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-white/40 to-transparent" />
+                                {/* Seamless bottom fade into white hero background */}
+                                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/75 to-transparent" />
                             </div>
 
-                            {/* Desktop: clean circular avatar with subtle frosted glassmorphic ring */}
+                            {/* Desktop: clean circular avatar with subtle light ring */}
                             <div className="hidden lg:block w-80 h-80 relative z-10">
-                                <div className="absolute inset-0 rounded-full border-2 avatar-ring border-sky-400/50 shadow-[0_0_40px_rgba(56,189,248,0.25)]" />
-                                <div className="absolute inset-3.5 rounded-full overflow-hidden border-4 border-slate-900/90 shadow-2xl avatar-pulse bg-slate-800 backdrop-blur-sm">
+                                <div className="absolute inset-0 rounded-full border-2 border-blue-400/50 avatar-ring" />
+                                <div className="absolute inset-3.5 rounded-full overflow-hidden border-4 border-white shadow-2xl avatar-pulse bg-slate-100">
                                     <img
                                         src={profile.avatarUrl || "/profile.jpeg"}
                                         alt={`${profile.name} Profile`}
@@ -257,24 +255,20 @@ export default async function HomePage() {
                 </div>
             </section>
 
-            {/* Compact Tech Stack Section */}
+            {/* Compact Tech Stack Section (seamless white continuation below hero) */}
             <section
                 id="tech-stack"
-                className={`scroll-mt-16 relative bg-slate-950 pb-8 sm:pb-12 lg:pb-14 border-b border-slate-800/70 z-20 ${
-                    profile.heroBannerUrl
-                        ? "pt-6 sm:pt-8 lg:pt-4 border-t-0"
-                        : "py-8 sm:py-12 lg:py-14 border-t border-slate-800/70"
-                }`}
+                className="scroll-mt-16 relative bg-white pt-6 sm:pt-8 lg:pt-6 pb-8 sm:pb-12 lg:pb-14 border-b border-slate-200/70 z-20"
             >
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-20">
                     <FadeIn>
                         <div className="text-center mb-5 sm:mb-8">
-                            <h2 className="text-2xl sm:text-4xl font-extrabold text-white mb-2">
+                            <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 mb-2">
                                 {profile.sections.skillsHeading}
                             </h2>
-                            <div className="h-1 w-16 sm:w-20 bg-sky-500 mx-auto rounded-full" />
+                            <div className="h-1 w-16 sm:w-20 bg-blue-600 mx-auto rounded-full" />
                             {profile.sections.skillsSubtitle && (
-                                <p className="text-slate-400 text-xs sm:text-sm max-w-2xl mx-auto mt-2.5 leading-relaxed">
+                                <p className="text-slate-600 text-xs sm:text-sm max-w-2xl mx-auto mt-2.5 leading-relaxed">
                                     {profile.sections.skillsSubtitle}
                                 </p>
                             )}
@@ -286,21 +280,21 @@ export default async function HomePage() {
             </section>
 
             {/* Side-by-Side on Desktop: Featured Projects + Beyond Code Gallery */}
-            <section className="relative bg-slate-950 py-8 sm:py-12 lg:py-14 z-10">
+            <section className="relative bg-slate-50/70 py-8 sm:py-12 lg:py-14 z-10">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
                     {/* Featured Projects (grid, no horizontal scrolling) */}
                     <div id="projects" className="scroll-mt-20 lg:col-span-6 space-y-5">
                         <FadeIn>
                             <div className="flex flex-wrap items-end justify-between gap-2">
                                 <div>
-                                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-1.5">
+                                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-1.5">
                                         {profile.sections.projectsHeading}
                                     </h2>
-                                    <div className="h-1 w-16 bg-sky-500 rounded-full" />
+                                    <div className="h-1 w-16 bg-blue-600 rounded-full" />
                                 </div>
                                 <Link
                                     href="/projects"
-                                    className="text-xs sm:text-sm text-sky-400 font-bold hover:text-sky-300 transition-colors whitespace-nowrap"
+                                    className="text-xs sm:text-sm text-blue-600 font-bold hover:text-blue-800 transition-colors whitespace-nowrap"
                                 >
                                     View All &rarr;
                                 </Link>
@@ -324,19 +318,19 @@ export default async function HomePage() {
                             <div className="space-y-2.5">
                                 <div className="flex flex-wrap items-end justify-between gap-2">
                                     <div>
-                                        <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-1.5">
+                                        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-1.5">
                                             {profile.sections.galleryHeading}
                                         </h2>
-                                        <div className="h-1 w-16 bg-sky-500 rounded-full" />
+                                        <div className="h-1 w-16 bg-blue-600 rounded-full" />
                                     </div>
                                     <Link
                                         href="/gallery"
-                                        className="text-xs sm:text-sm text-sky-400 font-bold hover:text-sky-300 transition-colors whitespace-nowrap"
+                                        className="text-xs sm:text-sm text-blue-600 font-bold hover:text-blue-800 transition-colors whitespace-nowrap"
                                     >
                                         View All &rarr;
                                     </Link>
                                 </div>
-                                <p className="text-slate-400 text-xs sm:text-sm leading-relaxed">
+                                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
                                     {profile.sections.gallerySubtitle || profile.galleryIntro}
                                 </p>
                             </div>

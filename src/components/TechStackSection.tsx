@@ -32,8 +32,8 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                             onClick={() => setActiveCategory(tab)}
                             className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
                                 active
-                                    ? "bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25"
-                                    : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white"
+                                    ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-500/25"
+                                    : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                             }`}
                         >
                             {tab}
@@ -49,11 +49,11 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                     return (
                         <div
                             key={category}
-                            className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5 sm:p-4"
+                            className="bg-slate-50/70 border border-slate-200 rounded-2xl p-3.5 sm:p-4"
                         >
-                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
+                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center justify-between">
                                 <span>{category}</span>
-                                <span className="text-[10px] font-semibold text-slate-500">
+                                <span className="text-[10px] font-semibold text-slate-400">
                                     {catSkills.length}
                                 </span>
                             </h3>
@@ -61,7 +61,7 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                                 {catSkills.map((skill) => (
                                     <div
                                         key={skill.id}
-                                        className="skill-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/80 text-slate-200 hover:border-sky-500/50 max-w-full"
+                                        className="skill-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 hover:border-blue-400/60 shadow-[0_1px_2px_rgba(0,0,0,0.04)] max-w-full"
                                     >
                                         {skill.logoUrl ? (
                                             <img
@@ -71,7 +71,7 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                                                 className="w-4 h-4 sm:w-5 sm:h-5 object-contain flex-shrink-0"
                                             />
                                         ) : (
-                                            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-sky-500/20 text-sky-300 font-bold text-[10px] inline-flex items-center justify-center flex-shrink-0">
+                                            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-blue-50 text-blue-600 font-bold text-[10px] inline-flex items-center justify-center flex-shrink-0">
                                                 {skill.name.charAt(0)}
                                             </span>
                                         )}

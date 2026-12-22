@@ -42,8 +42,8 @@ export default function ProjectsCatalog({ projects }: { projects: ProjectDTO[] }
                             onClick={() => setActiveCategory(cat)}
                             className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition cursor-pointer ${
                                 activeCategory === cat
-                                    ? "bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25"
-                                    : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white"
+                                    ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                                    : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                             }`}
                         >
                             {cat}
@@ -58,13 +58,13 @@ export default function ProjectsCatalog({ projects }: { projects: ProjectDTO[] }
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Search projects or stack..."
-                        className="w-full pl-10 pr-4 py-2 rounded-full border border-slate-800 bg-slate-900 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500/50"
+                        className="w-full pl-10 pr-4 py-2 rounded-full border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                     />
                 </div>
             </div>
 
             {filtered.length === 0 ? (
-                <p className="text-center text-slate-400 py-20 text-lg">
+                <p className="text-center text-slate-500 py-20 text-lg">
                     No matching projects found.
                 </p>
             ) : (

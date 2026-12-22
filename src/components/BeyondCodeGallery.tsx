@@ -53,7 +53,7 @@ export default function BeyondCodeGallery({
 
     if (items.length === 0) {
         return (
-            <p className="text-center w-full text-slate-400 py-10 text-sm">
+            <p className="text-center w-full text-slate-500 py-10 text-sm">
                 No moments uploaded yet.
             </p>
         );
@@ -166,8 +166,8 @@ export default function BeyondCodeGallery({
                                 }}
                                 className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
                                     active
-                                        ? "bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25"
-                                        : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white"
+                                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                                 }`}
                             >
                                 {tab}
@@ -188,7 +188,7 @@ export default function BeyondCodeGallery({
                         key={item.id || idx}
                         type="button"
                         onClick={() => setLightboxIdx(idx)}
-                        className="gallery-card break-inside-avoid mb-2.5 sm:mb-3.5 w-full block text-left relative rounded-xl sm:rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/60 hover:border-slate-600/80 shadow-sm hover:shadow-xl transition-all duration-300 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className="gallery-card break-inside-avoid mb-2.5 sm:mb-3.5 w-full block text-left relative rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-sm hover:shadow-xl transition-all duration-300 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                         {item.media.resourceType === "video" ? (
                             <div className="relative w-full">
