@@ -43,10 +43,16 @@ export default function JsonImportModal<T extends Record<string, unknown>>({
 }: JsonImportModalProps<T>) {
     const toast = useToast();
     const [rawText, setRawText] = useState("");
-    const [copied, setCopied] = useState(false);
+    const [copiedMode, setCopiedMode] = useState<"current" | "template" | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
+    const hasExisting = Boolean(existingPreview && Object.keys(existingPreview).length > 0);
     const templateJson = useMemo(() => JSON.stringify(template, null, 2), [template]);
+    const currentJson = useMemo(
+        () => (hasExisting ? JSON.stringify(existingPreview, null, 2) : ""),
+        [hasExisting, existingPreview]
+    );
+    const primaryCopyJson = hasExisting ? currentJson : templateJson;
 
     const validation = useMemo<{
         parsed: T | null;
@@ -86,14 +92,19 @@ export default function JsonImportModal<T extends Record<string, unknown>>({
 
     if (!open) return null;
 
-    const handleCopyTemplate = async () => {
+    const handleCopy = async (mode: "current" | "template") => {
         try {
-            await navigator.clipboard.writeText(templateJson);
-            setCopied(true);
-            toast.success("Schema template copied to clipboard!");
-            setTimeout(() => setCopied(false), 2000);
+            const payload = mode === "current" ? currentJson : templateJson;
+            await navigator.clipboard.writeText(payload);
+            setCopiedMode(mode);
+            toast.success(
+                mode === "current"
+                    ? "Current item JSON copied! Paste into AI chat to update it."
+                    : "Schema template copied to clipboard!"
+            );
+            setTimeout(() => setCopiedMode(null), 2000);
         } catch {
-            toast.error("Could not copy automatically. Select the template manually.");
+            toast.error("Could not copy automatically. Select the text manually.");
         }
     };
 
@@ -164,22 +175,55 @@ export default function JsonImportModal<T extends Record<string, unknown>>({
 
                 {/* Body */}
                 <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
-                    {/* Template Toolbar */}
+                    {/* Template / Current Data Copy Toolbar */}
                     <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
                         <div className="text-xs text-slate-600">
-                            <span className="font-bold text-slate-800">Step 1:</span> Copy the template schema and paste it into your AI prompt.
+                            {hasExisting ? (
+                                <>
+                                    <span className="font-bold text-slate-800">Step 1:</span> Copy the{" "}
+                                    <span className="font-bold text-blue-700">current item JSON</span> and ask AI to update/refine it, then paste it back below.
+                                </>
+                            ) : (
+                                <>
+                                    <span className="font-bold text-slate-800">Step 1:</span> Copy the template schema and paste it into your AI prompt.
+                                </>
+                            )}
                             <span className="block text-slate-500 mt-0.5">
                                 Media uploads stay manual inside the form for clean Cloudinary storage.
                             </span>
                         </div>
-                        <button
-                            type="button"
-                            onClick={handleCopyTemplate}
-                            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
-                        >
-                            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                            {copied ? "Copied!" : "Copy Schema Template"}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {hasExisting && (
+                                <button
+                                    type="button"
+                                    onClick={() => void handleCopy("template")}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                >
+                                    {copiedMode === "template" ? (
+                                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    ) : (
+                                        <Copy className="w-3.5 h-3.5" />
+                                    )}
+                                    {copiedMode === "template" ? "Copied!" : "Empty Schema"}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => void handleCopy(hasExisting ? "current" : "template")}
+                                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
+                            >
+                                {copiedMode === (hasExisting ? "current" : "template") ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                )}
+                                {copiedMode === (hasExisting ? "current" : "template")
+                                    ? "Copied!"
+                                    : hasExisting
+                                    ? "Copy Current JSON"
+                                    : "Copy Schema Template"}
+                            </button>
+                        </div>
                     </div>
 
                     {/* Textarea */}
@@ -190,7 +234,7 @@ export default function JsonImportModal<T extends Record<string, unknown>>({
                         <textarea
                             value={rawText}
                             onChange={(e) => setRawText(e.target.value)}
-                            placeholder={templateJson}
+                            placeholder={primaryCopyJson}
                             spellCheck={false}
                             className="w-full h-56 font-mono text-xs p-4 rounded-xl border border-gray-300 bg-slate-950 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
                         />

@@ -224,12 +224,37 @@ export default function AdminResourcesPage() {
     const [grantAmount, setGrantAmount] = useState(0);
     const [granting, setGranting] = useState(false);
 
+    // Folder Management state
+    const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
+    const [newFolderPath, setNewFolderPath] = useState("");
+    const [busyFolder, setBusyFolder] = useState(false);
+    const [deleteFolderTarget, setDeleteFolderTarget] = useState<{
+        path: string;
+        count: number;
+    } | null>(null);
+
     const existingFolders = useMemo(() => {
         const set = new Set<string>();
         resources.forEach((r) => {
             if (r.folderPath) set.add(r.folderPath);
         });
         return Array.from(set).sort();
+    }, [resources]);
+
+    // All unique folder prefixes with recursive item counts for Manage Folders panel
+    const folderSummary = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const r of resources) {
+            const parts = (r.folderPath || "").split("/").map((s) => s.trim()).filter(Boolean);
+            let acc = "";
+            for (const p of parts) {
+                acc = acc ? `${acc}/${p}` : p;
+                counts.set(acc, (counts.get(acc) || 0) + 1);
+            }
+        }
+        return Array.from(counts.entries())
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([path, count]) => ({ path, count }));
     }, [resources]);
 
     const pendingCount = useMemo(
@@ -589,6 +614,53 @@ export default function AdminResourcesPage() {
             await refreshData();
         } catch {
             toast.error("Failed to remove grant.");
+        }
+    };
+
+    const handleRenameOrMoveFolder = async (oldPath: string) => {
+        const target = newFolderPath.trim();
+        if (target === oldPath) {
+            setRenamingFolder(null);
+            return;
+        }
+        setBusyFolder(true);
+        try {
+            const res = await fetch("/api/resources/folders", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ oldPath, newPath: target }),
+            });
+            const data = await safeJson(res);
+            if (!res.ok) throw new Error(String(data.error || "Rename failed."));
+            toast.success(String(data.message || "Folder updated!"));
+            setRenamingFolder(null);
+            setNewFolderPath("");
+            await refreshData();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to move folder.");
+        } finally {
+            setBusyFolder(false);
+        }
+    };
+
+    const handleDeleteFolder = async (mode: "uncategorize" | "delete_all") => {
+        if (!deleteFolderTarget) return;
+        setBusyFolder(true);
+        try {
+            const res = await fetch("/api/resources/folders", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ folderPath: deleteFolderTarget.path, mode }),
+            });
+            const data = await safeJson(res);
+            if (!res.ok) throw new Error(String(data.error || "Delete failed."));
+            toast.success(String(data.message || "Folder removed."));
+            setDeleteFolderTarget(null);
+            await refreshData();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Folder delete failed.");
+        } finally {
+            setBusyFolder(false);
         }
     };
 
@@ -1090,6 +1162,95 @@ export default function AdminResourcesPage() {
                         </div>
                     </form>
 
+                    {/* Compact Manage Folders Accordion */}
+                    {folderSummary.length > 0 && (
+                        <CollapsibleSection
+                            title="Manage Folders"
+                            subtitle="Rename, move an entire folder tree, or safely delete folders"
+                            badge={`${folderSummary.length} folders`}
+                            defaultOpen={false}
+                        >
+                            <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                                {folderSummary.map((folder) => {
+                                    const isEditing = renamingFolder === folder.path;
+                                    return (
+                                        <div
+                                            key={folder.path}
+                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70"
+                                        >
+                                            {isEditing ? (
+                                                <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                                                    <input
+                                                        type="text"
+                                                        list="resource-folder-suggestions"
+                                                        value={newFolderPath}
+                                                        onChange={(e) => setNewFolderPath(e.target.value)}
+                                                        placeholder="New folder path (empty = root)"
+                                                        className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                                                    />
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            disabled={busyFolder}
+                                                            onClick={() =>
+                                                                void handleRenameOrMoveFolder(folder.path)
+                                                            }
+                                                            className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer disabled:opacity-50"
+                                                        >
+                                                            Save
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setRenamingFolder(null);
+                                                                setNewFolderPath("");
+                                                            }}
+                                                            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-semibold cursor-pointer"
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <Folder className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                                                        <span className="text-xs font-semibold text-slate-800 truncate">
+                                                            {folder.path.replaceAll("/", " › ")}
+                                                        </span>
+                                                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold flex-shrink-0">
+                                                            {folder.count}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setRenamingFolder(folder.path);
+                                                                setNewFolderPath(folder.path);
+                                                            }}
+                                                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 hover:bg-blue-50 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                        >
+                                                            <Pencil className="w-3 h-3" /> Rename / Move
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setDeleteFolderTarget(folder)}
+                                                            className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                                            title="Delete folder"
+                                                        >
+                                                            <Trash2 className="w-3 h-3" />
+                                                        </button>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </CollapsibleSection>
+                    )}
+
                     <section className="space-y-3">
                         {loading ? (
                             <div className="py-10 flex items-center justify-center text-slate-500 gap-2 text-sm">
@@ -1465,6 +1626,28 @@ export default function AdminResourcesPage() {
                 title="Import Resource from JSON"
                 template={SCHEMA_TEMPLATES.resource}
                 schema={resourceImportSchema}
+                existingPreview={
+                    editingId
+                        ? {
+                              title: form.title,
+                              slug: form.slug,
+                              summary: form.summary,
+                              type: form.type,
+                              category: form.category,
+                              folderPath: form.folderPath,
+                              access: form.access,
+                              priceINR: form.access === "free" ? 0 : form.priceINR,
+                              allowDownload: form.allowDownload,
+                              tags: form.tagsText
+                                  .split(",")
+                                  .map((t) => t.trim())
+                                  .filter(Boolean),
+                              contentMarkdown: form.contentMarkdown,
+                              published: form.published,
+                              order: form.order,
+                          }
+                        : null
+                }
                 onClose={() => setShowImport(false)}
                 onPopulate={(data) => {
                     setForm((prev) => ({
@@ -1495,6 +1678,54 @@ export default function AdminResourcesPage() {
                 onConfirm={() => void handleConfirmDelete()}
                 onCancel={() => setDeleteTarget(null)}
             />
+
+            {/* Delete Folder Choice Modal */}
+            {deleteFolderTarget && (
+                <div
+                    className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+                    role="dialog"
+                    aria-modal="true"
+                >
+                    <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+                        <div className="p-5 space-y-2.5">
+                            <h3 className="text-lg font-bold text-slate-900">
+                                Delete Folder &ldquo;{deleteFolderTarget.path}&rdquo;?
+                            </h3>
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                This folder (including subfolders) contains{" "}
+                                <strong>{deleteFolderTarget.count}</strong> item
+                                {deleteFolderTarget.count === 1 ? "" : "s"}. Choose what to do:
+                            </p>
+                        </div>
+                        <div className="px-5 pb-5 space-y-2">
+                            <button
+                                type="button"
+                                disabled={busyFolder}
+                                onClick={() => void handleDeleteFolder("uncategorize")}
+                                className="w-full py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                            >
+                                Move items up / Uncategorize (Safe)
+                            </button>
+                            <button
+                                type="button"
+                                disabled={busyFolder}
+                                onClick={() => void handleDeleteFolder("delete_all")}
+                                className="w-full py-2.5 px-4 rounded-xl bg-rose-600 text-white text-xs sm:text-sm font-bold hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                            >
+                                Delete folder + all {deleteFolderTarget.count} item(s) &amp; media
+                            </button>
+                            <button
+                                type="button"
+                                disabled={busyFolder}
+                                onClick={() => setDeleteFolderTarget(null)}
+                                className="w-full py-2 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-200 cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

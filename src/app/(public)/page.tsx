@@ -22,33 +22,26 @@ export default async function HomePage() {
 
     return (
         <div className="relative min-h-screen bg-gradient-to-br from-indigo-50 via-white to-blue-50 text-[var(--foreground)] font-sans overflow-x-clip pb-12">
-            {/* Compact Mobile-First Hero (+ Cinematic Full-Contrast Desktop Background Banner) */}
-            <section id="hero" className="scroll-mt-20 relative overflow-hidden">
+            {/* Compact Mobile-First Hero (+ Photoshop-style Alpha-Masked Desktop Banner) */}
+            <section id="hero" className="scroll-mt-20 relative overflow-hidden bg-white">
                 {profile.heroBannerUrl && (
-                    <div className="hidden lg:block absolute inset-0 z-0 pointer-events-none">
+                    <div
+                        className="hidden lg:block absolute inset-0 z-0 pointer-events-none"
+                        style={{
+                            maskImage:
+                                "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 48%, rgba(0,0,0,0.75) 68%, rgba(0,0,0,0.28) 86%, rgba(0,0,0,0) 100%)",
+                            WebkitMaskImage:
+                                "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 48%, rgba(0,0,0,0.75) 68%, rgba(0,0,0,0.28) 86%, rgba(0,0,0,0) 100%)",
+                        }}
+                    >
                         <img
                             src={profile.heroBannerUrl}
                             alt=""
                             aria-hidden="true"
                             className="w-full h-full object-cover object-center"
                         />
-                        {/* Directional dark scrim so left copy is razor-sharp and right monitors/bench shine */}
+                        {/* Directional dark scrim masked together with the image so ZERO bottom seam exists */}
                         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/55 to-slate-950/15" />
-                        {/* Ultra-smooth industrial multi-stop dissolve into the white page canvas */}
-                        <div
-                            className="absolute inset-x-0 bottom-0 h-56 pointer-events-none"
-                            style={{
-                                background:
-                                    "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.06) 20%, rgba(255,255,255,0.22) 42%, rgba(255,255,255,0.52) 64%, rgba(255,255,255,0.84) 82%, #ffffff 100%)",
-                            }}
-                        />
-                        <div
-                            className="absolute inset-x-0 bottom-0 h-28 backdrop-blur-[3px] pointer-events-none"
-                            style={{
-                                maskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
-                                WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
-                            }}
-                        />
                     </div>
                 )}
 
@@ -344,7 +337,7 @@ export default async function HomePage() {
             >
                 <div
                     className={`max-w-7xl mx-auto px-4 sm:px-6 ${
-                        profile.heroBannerUrl ? "lg:-mt-12 relative z-20" : ""
+                        profile.heroBannerUrl ? "lg:-mt-16 relative z-20" : ""
                     }`}
                 >
                     <FadeIn>
