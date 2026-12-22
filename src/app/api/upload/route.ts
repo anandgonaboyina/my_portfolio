@@ -8,11 +8,23 @@ import {
 } from "@/lib/cloudinary";
 import { z } from "zod";
 
-const targetSchema = z.enum(["project", "gallery", "video", "profile", "skill"]).default("project");
+const targetSchema = z
+    .enum([
+        "project",
+        "gallery",
+        "video",
+        "profile",
+        "skill",
+        "resource_public",
+        "resource_protected",
+        "resource_preview",
+    ])
+    .default("project");
 
 const deleteSchema = z.object({
     publicId: z.string().trim().min(1, "publicId is required"),
-    resourceType: z.enum(["image", "video"]).default("image"),
+    resourceType: z.enum(["image", "video", "raw"]).default("image"),
+    deliveryType: z.enum(["upload", "authenticated"]).default("upload"),
 });
 
 export async function POST(req: Request) {
@@ -25,6 +37,11 @@ export async function POST(req: Request) {
         const parsedTarget = targetSchema.safeParse(targetRaw);
         const target = parsedTarget.success ? parsedTarget.data : "project";
         const slug = String(formData.get("slug") || "").trim();
+
+        const isResourceTarget =
+            target === "resource_public" || target === "resource_protected";
+        const deliveryType =
+            target === "resource_protected" ? "authenticated" : "upload";
 
         const collectedFiles: File[] = [];
         const single = formData.get("file");
@@ -43,15 +60,15 @@ export async function POST(req: Request) {
 
         const uploaded = [];
         for (const file of collectedFiles) {
-            const validation = validateUploadFile(file);
+            const validation = validateUploadFile(file, isResourceTarget);
             if (!validation.ok || !validation.resourceType) {
-                // Roll back any files already uploaded in this batch to avoid orphans
                 if (uploaded.length > 0) {
                     await Promise.allSettled(
                         uploaded.map((item) =>
                             destroyCloudinaryMedia({
                                 publicId: item.publicId,
                                 resourceType: item.resourceType,
+                                deliveryType: item.deliveryType,
                             })
                         )
                     );
@@ -68,11 +85,12 @@ export async function POST(req: Request) {
                 buffer,
                 folder,
                 resourceType: validation.resourceType,
+                deliveryType,
+                fileName: file.name,
             });
             uploaded.push(result);
         }
 
-        // Preserve backward compatibility with single-file response shape + include `files` array
         const first = uploaded[0];
         return NextResponse.json(
             {
@@ -108,6 +126,7 @@ export async function DELETE(req: Request) {
         const res = await destroyCloudinaryMedia({
             publicId: parsed.data.publicId,
             resourceType: parsed.data.resourceType,
+            deliveryType: parsed.data.deliveryType,
         });
 
         return NextResponse.json(

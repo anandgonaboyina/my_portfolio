@@ -50,8 +50,8 @@ export default async function AdminDashboard() {
         },
         {
             href: "/admin/profile",
-            title: "Site Profile & Links",
-            desc: "Hero bio, headline, typewriter strings, avatar, resume & social links.",
+            title: "Site Content & Profile",
+            desc: "Edit hero bio, badges, section headings, Beyond Code copy, footer & links.",
             icon: UserCircle2,
             accent: "hover:border-indigo-400",
             badge: "bg-indigo-50 text-indigo-600",

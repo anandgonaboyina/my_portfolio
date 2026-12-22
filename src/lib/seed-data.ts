@@ -20,12 +20,29 @@ export const SEED_SITE_PROFILE: Omit<SiteProfileDTO, "id" | "updatedAt"> = {
         "Hardware & Software Geek",
     ],
     bio: "I bridge the gap between hardware and software. By day, I study Electrical and Electronics Engineering at NIT Goa. By night, I am a passionate full-stack web developer building high-performance, secure applications with a strict focus on data integrity and RBAC architecture.",
+    location: "NIT Goa, India",
+    availabilityBadge: "Open to opportunities & collaborations",
     galleryIntro:
-        "My journey isn't just behind a standard IDE. From grinding circuits in the EEE labs and flashing custom Android ROMs (rooting & OS tinkering), to capturing beautiful days with my crazy family. I love exploring the absolute limits of technology.",
+        "My work doesn't stop at a standard IDE. Between wiring up microcontrollers, modding Android systems (rooting, custom ROMs & OS tinkering), editing visuals, and exploring everyday tech—I love pushing tools and systems to their absolute limits.",
     avatarUrl: "/profile.jpeg",
     avatarPublicId: "",
     resumeUrl: "",
     email: "anandgonaboyina@gmail.com",
+    resourcesVisibility: "hidden",
+    sections: {
+        projectsHeading: "Featured Projects",
+        projectsSubtitle:
+            "A collection of my work spanning full-stack web development, backend architecture, and physical hardware/IoT builds.",
+        skillsHeading: "My Tech Stack",
+        skillsSubtitle: "",
+        galleryHeading: "Beyond Code",
+        gallerySubtitle:
+            "My work doesn't stop at a standard IDE. Between wiring up microcontrollers, modding Android systems (rooting, custom ROMs & OS tinkering), editing visuals, and exploring everyday tech—I love pushing tools and systems to their absolute limits.",
+        resourcesHeading: "Resources & Courses",
+        resourcesSubtitle:
+            "CS & JEE notes, PDF guides, scripts, and hands-on courses — browse free items or sign in with Google to access your unlocked library.",
+        footerNote: "Built with Next.js, MongoDB Atlas & Cloudinary.",
+    },
     socialLinks: [
         {
             platform: "linkedin",

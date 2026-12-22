@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { FadeIn, Typewriter } from "@/components/HomeAnimations";
 import ProjectCard from "@/components/projectCard";
-import AutoSlider from "@/components/AutoSlider";
 import TechStackSection from "@/components/TechStackSection";
 import BeyondCodeGallery from "@/components/BeyondCodeGallery";
 import { SocialIcon } from "@/components/SocialIcons";
 import { getGalleryItems, getProjects, getSiteProfile, getSkills } from "@/lib/data";
-import { FileText } from "lucide-react";
+import { BookOpen, FileText, MapPin } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +21,9 @@ export default async function HomePage() {
     const homeProjects = (featured.length > 0 ? featured : allProjects).slice(0, 6);
 
     return (
-        <div className="relative min-h-screen bg-gradient-to-br from-indigo-50 via-white to-blue-50 text-[var(--foreground)] font-sans overflow-x-clip pb-20">
+        <div className="relative min-h-screen bg-gradient-to-br from-indigo-50 via-white to-blue-50 text-[var(--foreground)] font-sans overflow-x-clip pb-12">
             {/* Compact Mobile-First Hero */}
-            <section className="relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
+            <section id="hero" className="scroll-mt-20 relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
                 <div className="hero-blob w-52 h-52 sm:w-72 sm:h-72 lg:w-96 lg:h-96 bg-blue-400/20 top-4 left-4" />
                 <div
                     className="hero-blob w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 bg-purple-400/20 bottom-4 right-4"
@@ -33,6 +32,25 @@ export default async function HomePage() {
 
                 <div className="relative z-10 flex flex-col-reverse lg:flex-row items-center gap-5 sm:gap-8 lg:gap-16">
                     <div className="flex-1 min-w-0 space-y-3.5 sm:space-y-5 text-center lg:text-left">
+                        {(profile.availabilityBadge || profile.location) && (
+                            <FadeIn delay={20}>
+                                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+                                    {profile.availabilityBadge && (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                            {profile.availabilityBadge}
+                                        </span>
+                                    )}
+                                    {profile.location && (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 border border-slate-200 text-slate-600 text-[11px] font-semibold">
+                                            <MapPin className="w-3 h-3 text-blue-500" />
+                                            {profile.location}
+                                        </span>
+                                    )}
+                                </div>
+                            </FadeIn>
+                        )}
+
                         <FadeIn delay={60}>
                             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1]">
                                 Hi, I&apos;m{" "}
@@ -118,6 +136,21 @@ export default async function HomePage() {
                                         Resume
                                     </a>
                                 )}
+
+                                {profile.resourcesVisibility !== "hidden" && (
+                                    <Link
+                                        href="/resources"
+                                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 transition-all"
+                                    >
+                                        <BookOpen className="w-3.5 h-3.5" />
+                                        Resources
+                                        {profile.resourcesVisibility === "coming_soon" && (
+                                            <span className="px-1.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[9px] font-extrabold leading-none">
+                                                Soon
+                                            </span>
+                                        )}
+                                    </Link>
+                                )}
                             </div>
 
                             {profile.socialLinks.length > 0 && (
@@ -162,12 +195,19 @@ export default async function HomePage() {
             </section>
 
             {/* Compact Tech Stack Section */}
-            <section className="relative bg-white py-8 sm:py-12 lg:py-14 border-y border-gray-100 z-10">
+            <section id="tech-stack" className="scroll-mt-16 relative bg-white py-8 sm:py-12 lg:py-14 border-y border-gray-100 z-10">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6">
                     <FadeIn>
                         <div className="text-center mb-5 sm:mb-8">
-                            <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">My Tech Stack</h2>
+                            <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">
+                                {profile.sections.skillsHeading}
+                            </h2>
                             <div className="h-1 w-16 sm:w-20 bg-blue-600 mx-auto rounded-full" />
+                            {profile.sections.skillsSubtitle && (
+                                <p className="text-gray-600 text-xs sm:text-sm max-w-2xl mx-auto mt-2.5 leading-relaxed">
+                                    {profile.sections.skillsSubtitle}
+                                </p>
+                            )}
                         </div>
                     </FadeIn>
 
@@ -175,63 +215,56 @@ export default async function HomePage() {
                 </div>
             </section>
 
-            {/* Featured Projects Section */}
-            <section className="relative bg-gray-50 py-8 sm:py-12 lg:py-14 z-10 border-b border-gray-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6">
-                    <FadeIn>
-                        <div className="mb-5 sm:mb-7 flex flex-col sm:flex-row justify-between items-center sm:items-end gap-2 sm:gap-4 text-center sm:text-left">
-                            <div>
-                                <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">
-                                    Featured Projects
-                                </h2>
-                                <div className="h-1 w-16 sm:w-20 bg-blue-600 mx-auto sm:mx-0 rounded-full" />
+            {/* Side-by-Side on Desktop: Featured Projects + Beyond Code Gallery */}
+            <section className="relative bg-gray-50/70 py-8 sm:py-12 lg:py-14 z-10">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
+                    {/* Featured Projects (grid, no horizontal scrolling) */}
+                    <div id="projects" className="scroll-mt-20 lg:col-span-6 space-y-5">
+                        <FadeIn>
+                            <div className="flex flex-wrap items-end justify-between gap-2">
+                                <div>
+                                    <h2 className="text-2xl sm:text-3xl font-extrabold mb-1.5">
+                                        {profile.sections.projectsHeading}
+                                    </h2>
+                                    <div className="h-1 w-16 bg-blue-600 rounded-full" />
+                                </div>
+                                <Link
+                                    href="/projects"
+                                    className="text-xs sm:text-sm text-blue-600 font-bold hover:text-blue-800 transition-colors whitespace-nowrap"
+                                >
+                                    View All &rarr;
+                                </Link>
                             </div>
-                            <Link
-                                href="/projects"
-                                className="text-sm text-blue-600 font-bold hover:text-blue-800 transition-colors"
-                            >
-                                View All Projects &rarr;
-                            </Link>
-                        </div>
-                    </FadeIn>
+                        </FadeIn>
 
-                    <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
                         {homeProjects.length === 0 ? (
                             <p className="text-gray-400 text-sm">No projects added yet.</p>
                         ) : (
-                            <AutoSlider interval={4500}>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                                 {homeProjects.map((project) => (
-                                    <div
-                                        key={project.id}
-                                        className="snap-center w-[82vw] max-w-[340px] sm:w-[320px] md:w-[360px] flex-shrink-0 flex"
-                                    >
-                                        <ProjectCard project={project} />
-                                    </div>
+                                    <ProjectCard key={project.id} project={project} />
                                 ))}
-                            </AutoSlider>
+                            </div>
                         )}
                     </div>
-                </div>
-            </section>
 
-            {/* Beyond Code Masonry Gallery */}
-            <section
-                id="beyond-code"
-                className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-14 z-10"
-            >
-                <FadeIn>
-                    <div className="text-center mb-6 sm:mb-8">
-                        <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">
-                            Beyond Code
-                        </h2>
-                        <div className="h-1 w-16 sm:w-20 bg-blue-600 mx-auto rounded-full mb-3 sm:mb-4" />
-                        <p className="text-gray-600 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-                            {profile.galleryIntro}
-                        </p>
+                    {/* Beyond Code Masonry Gallery (side-by-side on desktop) */}
+                    <div id="beyond-code" className="scroll-mt-20 lg:col-span-6 space-y-5">
+                        <FadeIn>
+                            <div>
+                                <h2 className="text-2xl sm:text-3xl font-extrabold mb-1.5">
+                                    {profile.sections.galleryHeading}
+                                </h2>
+                                <div className="h-1 w-16 bg-blue-600 rounded-full mb-2.5" />
+                                <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
+                                    {profile.sections.gallerySubtitle || profile.galleryIntro}
+                                </p>
+                            </div>
+                        </FadeIn>
+
+                        <BeyondCodeGallery items={galleryItems} compact />
                     </div>
-                </FadeIn>
-
-                <BeyondCodeGallery items={galleryItems} />
+                </div>
             </section>
         </div>
     );

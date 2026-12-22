@@ -215,12 +215,17 @@ body {
 .contact-link:hover { transform: translateY(-2px); color: var(--accent); }
 
 /* ════════════════════════════════════════════════════════════
-   BEYOND CODE MASONRY & TOUCH-AWARE CAPTION OVERLAY
+   BEYOND CODE MASONRY (ALWAYS-VISIBLE CAPTION)
 ════════════════════════════════════════════════════════════ */
 .masonry-grid {
-  column-gap: 1rem;
+  column-gap: 0.625rem;
 }
 @media (min-width: 640px) {
+  .masonry-grid {
+    column-gap: 1rem;
+  }
+}
+@media (min-width: 1024px) {
   .masonry-grid {
     column-gap: 1.25rem;
   }
@@ -229,36 +234,9 @@ body {
 .gallery-card-overlay {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.28s ease, transform 0.28s ease;
 }
-
-/* Desktop with fine hover pointer: subtle reveal on hover/focus */
-@media (hover: hover) and (pointer: fine) {
-  .gallery-card-overlay {
-    opacity: 0;
-  }
-  .gallery-card:hover .gallery-card-overlay,
-  .gallery-card:focus-visible .gallery-card-overlay {
-    opacity: 1;
-  }
-  .gallery-card-caption {
-    transform: translateY(10px);
-    transition: transform 0.28s ease;
-  }
-  .gallery-card:hover .gallery-card-caption,
-  .gallery-card:focus-visible .gallery-card-caption {
-    transform: translateY(0);
-  }
-}
-
-/* Touch / mobile devices (no hover): ALWAYS display readable caption bar */
-@media (hover: none), (pointer: coarse) {
-  .gallery-card-overlay {
-    opacity: 1 !important;
-  }
-  .gallery-card-caption {
-    transform: translateY(0) !important;
-  }
+.gallery-card-caption {
+  transform: translateY(0);
 }
 
 /* ════════════════════════════════════════════════════════════

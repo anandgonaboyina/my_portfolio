@@ -1,4 +1,6 @@
 export type MediaResourceType = "image" | "video";
+export type CloudinaryResourceType = "image" | "video" | "raw";
+export type CloudinaryDeliveryType = "upload" | "authenticated";
 
 export interface ProjectMediaDTO {
     url: string;
@@ -94,6 +96,26 @@ export interface SocialLinkDTO {
     url: string;
 }
 
+export const RESOURCES_VISIBILITY_OPTIONS = [
+    "hidden",
+    "coming_soon",
+    "visible",
+] as const;
+
+export type ResourcesVisibility = (typeof RESOURCES_VISIBILITY_OPTIONS)[number];
+
+export interface SiteSectionsDTO {
+    projectsHeading: string;
+    projectsSubtitle: string;
+    skillsHeading: string;
+    skillsSubtitle: string;
+    galleryHeading: string;
+    gallerySubtitle: string;
+    resourcesHeading: string;
+    resourcesSubtitle: string;
+    footerNote: string;
+}
+
 export interface SiteProfileDTO {
     id?: string;
     key: string;
@@ -101,11 +123,80 @@ export interface SiteProfileDTO {
     headline: string;
     typewriterStrings: string[];
     bio: string;
+    location: string;
+    availabilityBadge: string;
     galleryIntro: string;
     avatarUrl: string;
     avatarPublicId?: string;
     resumeUrl: string;
     email: string;
     socialLinks: SocialLinkDTO[];
+    sections: SiteSectionsDTO;
+    resourcesVisibility: ResourcesVisibility;
+    updatedAt?: string;
+}
+
+export const RESOURCE_TYPES = ["note", "pdf", "course", "script"] as const;
+export type ResourceType = (typeof RESOURCE_TYPES)[number];
+
+export const RESOURCE_ACCESS_TYPES = ["free", "paid"] as const;
+export type ResourceAccess = (typeof RESOURCE_ACCESS_TYPES)[number];
+
+export const PURCHASE_STATUSES = ["completed", "revoked", "pending"] as const;
+export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+
+export interface ResourceMediaDTO {
+    url: string;
+    publicId: string;
+    resourceType: CloudinaryResourceType;
+    deliveryType: CloudinaryDeliveryType;
+}
+
+export interface ResourceItemDTO {
+    id: string;
+    title: string;
+    slug: string;
+    summary: string;
+    type: ResourceType;
+    category: string;
+    folderPath: string;
+    access: ResourceAccess;
+    priceINR: number;
+    allowDownload: boolean;
+    tags: string[];
+    contentMarkdown: string;
+    media: ResourceMediaDTO;
+    previewUrl: string;
+    previewPublicId: string;
+    published: boolean;
+    order: number;
+    unlocked?: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface PaymentSettingsDTO {
+    id?: string;
+    key: string;
+    upiId: string;
+    payeeName: string;
+    adminEmail: string;
+    linkedinUrl: string;
+    paymentInstructions: string;
+    updatedAt?: string;
+}
+
+export interface PurchaseDTO {
+    id: string;
+    clerkUserId: string;
+    userEmail: string;
+    resourceId: string;
+    resourceTitle?: string;
+    resourceSlug?: string;
+    amountINR: number;
+    status: PurchaseStatus;
+    paymentRef: string;
+    grantedByAdmin: boolean;
+    createdAt?: string;
     updatedAt?: string;
 }

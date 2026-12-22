@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Plus, Save, Trash2 } from "lucide-react";
-import type { SiteProfileDTO, SocialLinkDTO, ProjectMediaDTO } from "@/lib/types";
+import type { SiteProfileDTO, SiteSectionsDTO, SocialLinkDTO, ProjectMediaDTO } from "@/lib/types";
 import MediaUploader from "@/components/admin/MediaUploader";
 import CollapsibleSection from "@/components/admin/CollapsibleSection";
 import { useToast } from "@/components/admin/Toast";
@@ -18,6 +18,18 @@ const PLATFORMS: SocialLinkDTO["platform"][] = [
     "email",
 ];
 
+const EMPTY_SECTIONS: SiteSectionsDTO = {
+    projectsHeading: "Featured Projects",
+    projectsSubtitle: "",
+    skillsHeading: "My Tech Stack",
+    skillsSubtitle: "",
+    galleryHeading: "Beyond Code",
+    gallerySubtitle: "",
+    resourcesHeading: "Resources & Courses",
+    resourcesSubtitle: "",
+    footerNote: "",
+};
+
 export default function AdminProfilePage() {
     const toast = useToast();
     const [loading, setLoading] = useState(true);
@@ -30,33 +42,57 @@ export default function AdminProfilePage() {
         headline: "",
         typewriterStrings: [],
         bio: "",
+        location: "",
+        availabilityBadge: "",
         galleryIntro: "",
         avatarUrl: "",
         avatarPublicId: "",
         resumeUrl: "",
         email: "",
         socialLinks: [],
+        sections: EMPTY_SECTIONS,
+        resourcesVisibility: "hidden",
     });
 
     useEffect(() => {
-        const load = async () => {
-            try {
-                const res = await fetch("/api/profile");
+        let active = true;
+        fetch("/api/profile", { cache: "no-store" })
+            .then(async (res) => {
                 if (!res.ok) throw new Error("Failed to load profile");
                 const data: SiteProfileDTO = await res.json();
-                setProfile(data);
+                if (!active) return;
+                setProfile({
+                    ...data,
+                    sections: { ...EMPTY_SECTIONS, ...(data.sections || {}) },
+                });
                 setTypewriterText((data.typewriterStrings || []).join("\n"));
                 if (data.avatarPublicId) {
                     setSavedAvatarIds(new Set([data.avatarPublicId]));
                 }
-            } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Could not load site profile.");
-            } finally {
-                setLoading(false);
-            }
+            })
+            .catch((err) => {
+                if (active) {
+                    toast.error(err instanceof Error ? err.message : "Could not load site content.");
+                }
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
         };
-        void load();
     }, [toast]);
+
+    const updateSection = (key: keyof SiteSectionsDTO, value: string) => {
+        setProfile((prev) => ({
+            ...prev,
+            galleryIntro: key === "gallerySubtitle" ? value : prev.galleryIntro,
+            sections: {
+                ...prev.sections,
+                [key]: value,
+            },
+        }));
+    };
 
     const handleCleanupSessionUpload = async (publicId: string, resourceType: "image" | "video") => {
         await fetch("/api/upload", {
@@ -102,6 +138,7 @@ export default function AdminProfilePage() {
         try {
             const payload = {
                 ...profile,
+                galleryIntro: profile.sections.gallerySubtitle || profile.galleryIntro,
                 typewriterStrings: typewriterText
                     .split("\n")
                     .map((s) => s.trim())
@@ -115,13 +152,16 @@ export default function AdminProfilePage() {
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to save profile.");
+            if (!res.ok) throw new Error(data.error || "Failed to save site content.");
 
-            setProfile(data);
+            setProfile({
+                ...data,
+                sections: { ...EMPTY_SECTIONS, ...(data.sections || {}) },
+            });
             setSavedAvatarIds(data.avatarPublicId ? new Set([data.avatarPublicId]) : new Set());
-            toast.success("Site profile updated successfully!");
+            toast.success("Site content updated live!");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to save profile.");
+            toast.error(err instanceof Error ? err.message : "Failed to save site content.");
         } finally {
             setSaving(false);
         }
@@ -129,8 +169,8 @@ export default function AdminProfilePage() {
 
     if (loading) {
         return (
-            <div className="py-20 flex items-center justify-center text-slate-500 gap-2">
-                <Loader2 className="w-5 h-5 animate-spin" /> Loading site profile...
+            <div className="py-20 flex items-center justify-center text-slate-500 gap-2 text-sm">
+                <Loader2 className="w-5 h-5 animate-spin" /> Loading site content...
             </div>
         );
     }
@@ -148,95 +188,107 @@ export default function AdminProfilePage() {
         : [];
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Site Profile</h1>
-                <p className="text-sm text-slate-500 mt-1">
-                    Update your hero bio, headline, typewriter roles, resume URL, avatar, and social links.
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                    Site Content &amp; Profile
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    Every heading, bio, description, badge, footer note, and link is live-editable from MongoDB.
                 </p>
             </div>
 
             <form
                 onSubmit={handleSubmit}
-                className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-6"
+                className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5"
             >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1. Hero & Identity */}
+                <CollapsibleSection
+                    title="Hero & Identity"
+                    subtitle="Name, headline, location, availability badge, bio, avatar & resume"
+                    defaultOpen
+                >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Full / Display Name *
+                            </label>
+                            <input
+                                required
+                                type="text"
+                                value={profile.name}
+                                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Location
+                            </label>
+                            <input
+                                type="text"
+                                value={profile.location}
+                                onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+                                placeholder="NIT Goa, India"
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Headline *
+                            </label>
+                            <input
+                                required
+                                type="text"
+                                value={profile.headline}
+                                onChange={(e) => setProfile({ ...profile, headline: e.target.value })}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Availability Badge
+                            </label>
+                            <input
+                                type="text"
+                                value={profile.availabilityBadge}
+                                onChange={(e) =>
+                                    setProfile({ ...profile, availabilityBadge: e.target.value })
+                                }
+                                placeholder="Open to opportunities & collaborations"
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
+                            />
+                        </div>
+                    </div>
+
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                            Display Name
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Typewriter Roles (one per line)
                         </label>
-                        <input
+                        <textarea
+                            value={typewriterText}
+                            onChange={(e) => setTypewriterText(e.target.value)}
+                            rows={3}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-mono text-slate-900"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Hero Bio *
+                        </label>
+                        <textarea
                             required
-                            type="text"
-                            value={profile.name}
-                            onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                            className="w-full p-3 border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
+                            value={profile.bio}
+                            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+                            rows={3}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
                         />
                     </div>
-                    <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                            Contact Email
-                        </label>
-                        <input
-                            type="email"
-                            value={profile.email}
-                            onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                            className="w-full p-3 border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
-                        />
-                    </div>
-                </div>
 
-                <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        Headline
-                    </label>
-                    <input
-                        required
-                        type="text"
-                        value={profile.headline}
-                        onChange={(e) => setProfile({ ...profile, headline: e.target.value })}
-                        className="w-full p-3 border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
-                    />
-                </div>
-
-                <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        Typewriter Roles (one per line)
-                    </label>
-                    <textarea
-                        value={typewriterText}
-                        onChange={(e) => setTypewriterText(e.target.value)}
-                        rows={3}
-                        className="w-full p-3 border border-slate-300 rounded-xl text-sm text-slate-900 font-mono focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
-                    />
-                </div>
-
-                <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        Hero Bio
-                    </label>
-                    <textarea
-                        required
-                        value={profile.bio}
-                        onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                        rows={4}
-                        className="w-full p-3 border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
-                    />
-                </div>
-
-                <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        Beyond Code Intro Copy
-                    </label>
-                    <textarea
-                        value={profile.galleryIntro}
-                        onChange={(e) => setProfile({ ...profile, galleryIntro: e.target.value })}
-                        rows={3}
-                        className="w-full p-3 border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
-                    />
-                </div>
-
-                <CollapsibleSection title="Avatar & Resume" subtitle="Profile photo stored on Cloudinary & optional resume link" defaultOpen={false}>
                     <div>
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
                             Resume URL (optional)
@@ -246,7 +298,7 @@ export default function AdminProfilePage() {
                             value={profile.resumeUrl}
                             onChange={(e) => setProfile({ ...profile, resumeUrl: e.target.value })}
                             placeholder="https://drive.google.com/..."
-                            className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
                         />
                     </div>
 
@@ -266,11 +318,145 @@ export default function AdminProfilePage() {
                     </div>
                 </CollapsibleSection>
 
+                {/* 2. Section Descriptions */}
                 <CollapsibleSection
-                    title="Social Links"
+                    title="Section Descriptions"
+                    subtitle="Skills, Projects, Beyond Code, Resources & Footer copy"
+                    defaultOpen
+                >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Skills Heading
+                            </label>
+                            <input
+                                type="text"
+                                value={profile.sections.skillsHeading}
+                                onChange={(e) => updateSection("skillsHeading", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Projects Heading
+                            </label>
+                            <input
+                                type="text"
+                                value={profile.sections.projectsHeading}
+                                onChange={(e) => updateSection("projectsHeading", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Skills Subtitle (optional)
+                            </label>
+                            <textarea
+                                rows={2}
+                                value={profile.sections.skillsSubtitle}
+                                onChange={(e) => updateSection("skillsSubtitle", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Projects Subtitle
+                            </label>
+                            <textarea
+                                rows={2}
+                                value={profile.sections.projectsSubtitle}
+                                onChange={(e) => updateSection("projectsSubtitle", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Beyond Code / Gallery Heading
+                            </label>
+                            <input
+                                type="text"
+                                value={profile.sections.galleryHeading}
+                                onChange={(e) => updateSection("galleryHeading", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Resources Page Heading
+                            </label>
+                            <input
+                                type="text"
+                                value={profile.sections.resourcesHeading}
+                                onChange={(e) => updateSection("resourcesHeading", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Beyond Code Description
+                        </label>
+                        <textarea
+                            rows={3}
+                            value={profile.sections.gallerySubtitle}
+                            onChange={(e) => updateSection("gallerySubtitle", e.target.value)}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Resources Subtitle
+                            </label>
+                            <textarea
+                                rows={2}
+                                value={profile.sections.resourcesSubtitle}
+                                onChange={(e) => updateSection("resourcesSubtitle", e.target.value)}
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Footer Note
+                            </label>
+                            <textarea
+                                rows={2}
+                                value={profile.sections.footerNote}
+                                onChange={(e) => updateSection("footerNote", e.target.value)}
+                                placeholder="Built with Next.js, MongoDB Atlas & Cloudinary."
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                            />
+                        </div>
+                    </div>
+                </CollapsibleSection>
+
+                {/* 3. Social & Links */}
+                <CollapsibleSection
+                    title="Social & Links"
+                    subtitle="Contact email & social profiles shown in Hero and Footer"
                     badge={`${profile.socialLinks.length} links`}
                     defaultOpen={false}
                 >
+                    <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Contact Email
+                        </label>
+                        <input
+                            type="email"
+                            value={profile.email}
+                            onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
+                        />
+                    </div>
+
                     <div className="flex items-center justify-end">
                         <button
                             type="button"
@@ -332,7 +518,7 @@ export default function AdminProfilePage() {
                         className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-blue-600 text-white font-bold text-xs sm:text-sm hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer"
                     >
                         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                        {saving ? "Saving Profile..." : "Save Site Profile"}
+                        {saving ? "Saving..." : "Save Site Content"}
                     </button>
                 </div>
             </form>

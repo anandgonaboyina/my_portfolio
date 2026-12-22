@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { GALLERY_CATEGORIES, SKILL_CATEGORIES } from "@/lib/types";
+import {
+    GALLERY_CATEGORIES,
+    PURCHASE_STATUSES,
+    RESOURCE_ACCESS_TYPES,
+    RESOURCE_TYPES,
+    RESOURCES_VISIBILITY_OPTIONS,
+    SKILL_CATEGORIES,
+} from "@/lib/types";
 
 export function slugify(input: string): string {
     return input
@@ -160,18 +167,146 @@ export const socialLinkSchema = z.object({
     url: z.string().trim().min(1).max(500),
 });
 
+export const siteSectionsSchema = z.object({
+    projectsHeading: z.string().trim().max(120).default("Featured Projects"),
+    projectsSubtitle: z.string().trim().max(500).default(""),
+    skillsHeading: z.string().trim().max(120).default("My Tech Stack"),
+    skillsSubtitle: z.string().trim().max(500).default(""),
+    galleryHeading: z.string().trim().max(120).default("Beyond Code"),
+    gallerySubtitle: z.string().trim().max(1000).default(""),
+    resourcesHeading: z.string().trim().max(120).default("Resources & Courses"),
+    resourcesSubtitle: z.string().trim().max(500).default(""),
+    footerNote: z.string().trim().max(300).default(""),
+});
+
 export const siteProfilePayloadSchema = z.object({
     name: z.string().trim().min(1).max(100),
     headline: z.string().trim().min(1).max(200),
     typewriterStrings: z.array(z.string().trim().min(1)).default([]),
     bio: z.string().trim().min(1).max(2000),
+    location: z.string().trim().max(120).default(""),
+    availabilityBadge: z.string().trim().max(120).default(""),
     galleryIntro: z.string().trim().max(1000).default(""),
     avatarUrl: optionalUrl,
     avatarPublicId: z.string().trim().default(""),
     resumeUrl: optionalUrl,
     email: z.string().trim().email("Must be a valid email address").or(z.literal("")).default(""),
     socialLinks: z.array(socialLinkSchema).default([]),
+    sections: siteSectionsSchema.default({
+        projectsHeading: "Featured Projects",
+        projectsSubtitle: "",
+        skillsHeading: "My Tech Stack",
+        skillsSubtitle: "",
+        galleryHeading: "Beyond Code",
+        gallerySubtitle: "",
+        resourcesHeading: "Resources & Courses",
+        resourcesSubtitle: "",
+        footerNote: "",
+    }),
+    resourcesVisibility: z.enum(RESOURCES_VISIBILITY_OPTIONS).default("hidden"),
 });
+
+export const resourceMediaSchema = z.object({
+    url: z.string().trim().default(""),
+    publicId: z.string().trim().default(""),
+    resourceType: z.enum(["image", "video", "raw"]).default("raw"),
+    deliveryType: z.enum(["upload", "authenticated"]).default("upload"),
+});
+
+export function normalizeFolderPath(raw?: string): string {
+    if (!raw) return "";
+    return raw
+        .split("/")
+        .map((seg) => seg.trim())
+        .filter(Boolean)
+        .join("/");
+}
+
+export const resourcePayloadSchema = z.object({
+    title: z.string().trim().min(2, "Title must be at least 2 characters").max(160),
+    slug: z
+        .string()
+        .trim()
+        .transform((v) => slugify(v))
+        .refine((v) => v.length >= 2, "Slug must contain at least 2 alphanumeric characters"),
+    summary: z.string().trim().min(5, "Summary must be at least 5 characters").max(1000),
+    type: z.enum(RESOURCE_TYPES).default("note"),
+    category: z.string().trim().min(1).max(80).default("CS Notes"),
+    folderPath: z
+        .string()
+        .trim()
+        .max(200)
+        .default("")
+        .transform((v) => normalizeFolderPath(v)),
+    access: z.enum(RESOURCE_ACCESS_TYPES).default("free"),
+    priceINR: z.number().nonnegative().default(0),
+    allowDownload: z.boolean().default(false),
+    tags: z.array(z.string().trim().min(1)).default([]),
+    contentMarkdown: z.string().default(""),
+    media: resourceMediaSchema.default({
+        url: "",
+        publicId: "",
+        resourceType: "raw",
+        deliveryType: "upload",
+    }),
+    previewUrl: optionalUrl,
+    previewPublicId: z.string().trim().default(""),
+    published: z.boolean().default(false),
+    order: z.number().int().default(0),
+});
+
+export const resourceImportSchema = z.object({
+    title: z.string().trim().min(2, "Title is required").max(160),
+    slug: z
+        .string()
+        .trim()
+        .optional()
+        .transform((v) => (v ? slugify(v) : "")),
+    summary: z.string().trim().min(5, "Summary is required").max(1000),
+    type: z.enum(RESOURCE_TYPES).default("note"),
+    category: z.string().trim().min(1).max(80).default("CS Notes"),
+    folderPath: z
+        .string()
+        .trim()
+        .max(200)
+        .optional()
+        .transform((v) => normalizeFolderPath(v)),
+    access: z.enum(RESOURCE_ACCESS_TYPES).default("free"),
+    priceINR: z.number().nonnegative().default(0),
+    allowDownload: z.boolean().default(false),
+    tags: z.array(z.string().trim().min(1)).default([]),
+    contentMarkdown: z.string().default(""),
+    published: z.boolean().default(false),
+    order: z.number().int().default(0),
+});
+
+export const paymentSettingsSchema = z.object({
+    upiId: z.string().trim().min(3, "UPI ID is required").max(120),
+    payeeName: z.string().trim().min(2, "Payee name is required").max(120),
+    adminEmail: z.string().trim().email("Enter a valid verification email"),
+    linkedinUrl: optionalUrl,
+    paymentInstructions: z.string().trim().max(1200).default(""),
+});
+
+export const purchaseRequestSchema = z.object({
+    resourceId: z.string().trim().min(1, "Resource ID is required"),
+    paymentRef: z.string().trim().max(100).default(""),
+});
+
+export const purchaseGrantSchema = z
+    .object({
+        clerkUserId: z.string().trim().default(""),
+        userEmail: z.string().trim().toLowerCase().email("Valid email required").or(z.literal("")).default(""),
+        resourceId: z.string().trim().min(1, "Resource ID is required"),
+        amountINR: z.number().nonnegative().default(0),
+        status: z.enum(PURCHASE_STATUSES).default("completed"),
+        paymentRef: z.string().trim().default("admin-grant"),
+        grantedByAdmin: z.boolean().default(true),
+    })
+    .refine((data) => Boolean(data.clerkUserId || data.userEmail), {
+        message: "Provide at least a user email or Clerk user ID.",
+        path: ["userEmail"],
+    });
 
 export const reorderSchema = z.object({
     items: z
@@ -217,5 +352,20 @@ export const SCHEMA_TEMPLATES = {
         caption: "Custom soldered enclosure wired to live weather and system stats.",
         category: "Hardware/IoT",
         order: 0,
+    },
+    resource: {
+        title: "OS Deadlocks & Scheduling Cheat Sheet",
+        slug: "os-deadlocks-scheduling-cheat-sheet",
+        summary: "Concise revision notes covering Banker's algorithm, scheduling queues, and exam shortcuts.",
+        type: "note",
+        category: "CS Notes",
+        folderPath: "CS Notes/Operating Systems",
+        access: "free",
+        priceINR: 0,
+        allowDownload: false,
+        tags: ["OS", "CSE", "Exam Prep"],
+        contentMarkdown: "## Deadlock Conditions\n\n1. Mutual Exclusion\n2. Hold and Wait\n3. No Preemption\n4. Circular Wait",
+        published: true,
+        order: 1,
     },
 } as const;

@@ -10,6 +10,7 @@ import {
     Cpu,
     Images,
     UserCircle2,
+    BookOpen,
     ExternalLink,
     LogOut,
     Menu,
@@ -21,7 +22,8 @@ const NAV_ITEMS = [
     { href: "/admin/project", label: "Projects", icon: FolderKanban },
     { href: "/admin/skill", label: "Tech Stack", icon: Cpu },
     { href: "/admin/gallery", label: "Beyond Code", icon: Images },
-    { href: "/admin/profile", label: "Site Profile", icon: UserCircle2 },
+    { href: "/admin/profile", label: "Site Content", icon: UserCircle2 },
+    { href: "/admin/resources", label: "Resources Hub", icon: BookOpen },
 ];
 
 export default function AdminSideBar({ userEmail }: { userEmail: string }) {

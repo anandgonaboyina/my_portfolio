@@ -3,17 +3,25 @@ import Project from "@/models/Project";
 import Skill from "@/models/Skill";
 import GalleryItem from "@/models/GalleryItem";
 import SiteProfile from "@/models/SiteProfile";
+import ResourceItem from "@/models/ResourceItem";
+import Purchase from "@/models/Purchase";
+import PaymentSettings, { DEFAULT_PAYMENT_SETTINGS } from "@/models/PaymentSettings";
 import {
     SEED_GALLERY,
     SEED_PROJECTS,
     SEED_SITE_PROFILE,
     SEED_SKILLS,
 } from "@/lib/seed-data";
-import type {
-    GalleryItemDTO,
-    ProjectDTO,
-    SiteProfileDTO,
-    SkillDTO,
+import {
+    RESOURCES_VISIBILITY_OPTIONS,
+    type GalleryItemDTO,
+    type PaymentSettingsDTO,
+    type ProjectDTO,
+    type PurchaseDTO,
+    type ResourceItemDTO,
+    type ResourcesVisibility,
+    type SiteProfileDTO,
+    type SkillDTO,
 } from "@/lib/types";
 
 export function serializeProject(doc: Record<string, unknown>): ProjectDTO {
@@ -94,6 +102,14 @@ export function serializeGalleryItem(doc: Record<string, unknown>): GalleryItemD
 
 export function serializeSiteProfile(doc: Record<string, unknown>): SiteProfileDTO {
     const rawLinks = Array.isArray(doc.socialLinks) ? doc.socialLinks : [];
+    const rawSections = (doc.sections || {}) as Record<string, unknown>;
+    const defaults = SEED_SITE_PROFILE.sections;
+    const legacyGalleryIntro = String(doc.galleryIntro || "");
+
+    const gallerySubtitle = String(
+        rawSections.gallerySubtitle || legacyGalleryIntro || defaults.gallerySubtitle
+    );
+
     return {
         id: String(doc._id),
         key: String(doc.key || "primary"),
@@ -103,7 +119,9 @@ export function serializeSiteProfile(doc: Record<string, unknown>): SiteProfileD
             ? doc.typewriterStrings.map(String)
             : [...SEED_SITE_PROFILE.typewriterStrings],
         bio: String(doc.bio || SEED_SITE_PROFILE.bio),
-        galleryIntro: String(doc.galleryIntro || SEED_SITE_PROFILE.galleryIntro),
+        location: String(doc.location ?? SEED_SITE_PROFILE.location),
+        availabilityBadge: String(doc.availabilityBadge ?? SEED_SITE_PROFILE.availabilityBadge),
+        galleryIntro: gallerySubtitle,
         avatarUrl: String(doc.avatarUrl || SEED_SITE_PROFILE.avatarUrl),
         avatarPublicId: String(doc.avatarPublicId || ""),
         resumeUrl: String(doc.resumeUrl || ""),
@@ -116,6 +134,83 @@ export function serializeSiteProfile(doc: Record<string, unknown>): SiteProfileD
                 url: String(link.url || ""),
             };
         }),
+        sections: {
+            projectsHeading: String(rawSections.projectsHeading || defaults.projectsHeading),
+            projectsSubtitle: String(rawSections.projectsSubtitle || defaults.projectsSubtitle),
+            skillsHeading: String(rawSections.skillsHeading || defaults.skillsHeading),
+            skillsSubtitle: String(rawSections.skillsSubtitle ?? defaults.skillsSubtitle),
+            galleryHeading: String(rawSections.galleryHeading || defaults.galleryHeading),
+            gallerySubtitle,
+            resourcesHeading: String(rawSections.resourcesHeading || defaults.resourcesHeading),
+            resourcesSubtitle: String(rawSections.resourcesSubtitle || defaults.resourcesSubtitle),
+            footerNote: String(rawSections.footerNote || defaults.footerNote),
+        },
+        resourcesVisibility: (RESOURCES_VISIBILITY_OPTIONS as readonly string[]).includes(
+            String(doc.resourcesVisibility || "")
+        )
+            ? (doc.resourcesVisibility as ResourcesVisibility)
+            : "hidden",
+        updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
+    };
+}
+
+export function serializeResource(
+    doc: Record<string, unknown>,
+    options?: { redactPaid?: boolean; unlocked?: boolean }
+): ResourceItemDTO {
+    const media = (doc.media || {}) as Record<string, unknown>;
+    const access = doc.access === "paid" ? "paid" : "free";
+    const shouldRedact = Boolean(options?.redactPaid && access === "paid");
+
+    return {
+        id: String(doc._id),
+        title: String(doc.title || ""),
+        slug: String(doc.slug || ""),
+        summary: String(doc.summary || ""),
+        type: (doc.type || "note") as ResourceItemDTO["type"],
+        category: String(doc.category || "CS Notes"),
+        folderPath: String(doc.folderPath || ""),
+        access,
+        priceINR: access === "free" ? 0 : Number(doc.priceINR ?? 0),
+        allowDownload: Boolean(doc.allowDownload),
+        tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [],
+        contentMarkdown: shouldRedact ? "" : String(doc.contentMarkdown || ""),
+        media: {
+            url: shouldRedact ? "" : String(media.url || ""),
+            publicId: shouldRedact ? "" : String(media.publicId || ""),
+            resourceType:
+                media.resourceType === "video" || media.resourceType === "image"
+                    ? media.resourceType
+                    : "raw",
+            deliveryType: media.deliveryType === "authenticated" ? "authenticated" : "upload",
+        },
+        previewUrl: String(doc.previewUrl || ""),
+        previewPublicId: String(doc.previewPublicId || ""),
+        published: Boolean(doc.published),
+        order: Number(doc.order ?? 0),
+        unlocked: options?.unlocked,
+        createdAt: doc.createdAt ? new Date(doc.createdAt as string).toISOString() : undefined,
+        updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
+    };
+}
+
+export function serializePurchase(doc: Record<string, unknown>): PurchaseDTO {
+    const populatedResource =
+        typeof doc.resourceId === "object" && doc.resourceId !== null
+            ? (doc.resourceId as Record<string, unknown>)
+            : null;
+    return {
+        id: String(doc._id),
+        clerkUserId: String(doc.clerkUserId || ""),
+        userEmail: String(doc.userEmail || ""),
+        resourceId: populatedResource ? String(populatedResource._id) : String(doc.resourceId || ""),
+        resourceTitle: populatedResource ? String(populatedResource.title || "") : undefined,
+        resourceSlug: populatedResource ? String(populatedResource.slug || "") : undefined,
+        amountINR: Number(doc.amountINR ?? 0),
+        status: (doc.status || "completed") as PurchaseDTO["status"],
+        paymentRef: String(doc.paymentRef || ""),
+        grantedByAdmin: Boolean(doc.grantedByAdmin),
+        createdAt: doc.createdAt ? new Date(doc.createdAt as string).toISOString() : undefined,
         updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
     };
 }
@@ -200,5 +295,102 @@ export async function getGalleryItems(): Promise<GalleryItemDTO[]> {
     } catch (err) {
         console.error("[data] getGalleryItems failed, using seed fallback:", err);
         return SEED_GALLERY.map((g, idx) => ({ ...g, id: `seed-gallery-${idx}` }));
+    }
+}
+
+export async function getUserUnlockedResourceIds(
+    clerkUserId?: string | null,
+    userEmail?: string | null
+): Promise<Set<string>> {
+    if (!isMongoConfigured() || (!clerkUserId && !userEmail)) {
+        return new Set();
+    }
+    try {
+        await connectDB();
+        const clauses: Array<Record<string, string>> = [];
+        if (clerkUserId) clauses.push({ clerkUserId });
+        if (userEmail) clauses.push({ userEmail: userEmail.toLowerCase() });
+        const docs = await Purchase.find({
+            status: "completed",
+            $or: clauses,
+        })
+            .select("resourceId")
+            .lean();
+        return new Set(docs.map((d) => String(d.resourceId)));
+    } catch (err) {
+        console.error("[data] getUserUnlockedResourceIds failed:", err);
+        return new Set();
+    }
+}
+
+export async function getResources(options?: {
+    includeDrafts?: boolean;
+    unlockedIds?: Set<string>;
+    redactPaid?: boolean;
+}): Promise<ResourceItemDTO[]> {
+    if (!isMongoConfigured()) return [];
+    try {
+        await connectDB();
+        const filter = options?.includeDrafts ? {} : { published: true };
+        const docs = await ResourceItem.find(filter)
+            .sort({ order: 1, createdAt: -1 })
+            .lean();
+        return docs.map((d) => {
+            const id = String(d._id);
+            const unlocked = d.access === "free" || Boolean(options?.unlockedIds?.has(id));
+            return serializeResource(d as unknown as Record<string, unknown>, {
+                redactPaid: options?.redactPaid ?? !options?.includeDrafts,
+                unlocked,
+            });
+        });
+    } catch (err) {
+        console.error("[data] getResources failed:", err);
+        return [];
+    }
+}
+
+export function serializePaymentSettings(doc: Record<string, unknown>): PaymentSettingsDTO {
+    return {
+        id: doc._id ? String(doc._id) : undefined,
+        key: String(doc.key || "primary"),
+        upiId: String(doc.upiId || DEFAULT_PAYMENT_SETTINGS.upiId),
+        payeeName: String(doc.payeeName || DEFAULT_PAYMENT_SETTINGS.payeeName),
+        adminEmail: String(doc.adminEmail || DEFAULT_PAYMENT_SETTINGS.adminEmail),
+        linkedinUrl: String(doc.linkedinUrl ?? DEFAULT_PAYMENT_SETTINGS.linkedinUrl),
+        paymentInstructions: String(
+            doc.paymentInstructions || DEFAULT_PAYMENT_SETTINGS.paymentInstructions
+        ),
+        updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
+    };
+}
+
+export async function getPaymentSettings(): Promise<PaymentSettingsDTO> {
+    if (!isMongoConfigured()) return { ...DEFAULT_PAYMENT_SETTINGS };
+    try {
+        await connectDB();
+        const doc = await PaymentSettings.collection.findOne({ key: "primary" });
+        if (!doc) return { ...DEFAULT_PAYMENT_SETTINGS };
+        return serializePaymentSettings(doc as unknown as Record<string, unknown>);
+    } catch (err) {
+        console.error("[data] getPaymentSettings failed:", err);
+        return { ...DEFAULT_PAYMENT_SETTINGS };
+    }
+}
+
+export async function getResourceBySlug(
+    slug: string,
+    options?: { redactPaid?: boolean }
+): Promise<ResourceItemDTO | null> {
+    if (!isMongoConfigured()) return null;
+    try {
+        await connectDB();
+        const doc = await ResourceItem.findOne({ slug: slug.toLowerCase() }).lean();
+        if (!doc) return null;
+        return serializeResource(doc as unknown as Record<string, unknown>, {
+            redactPaid: options?.redactPaid ?? true,
+        });
+    } catch (err) {
+        console.error("[data] getResourceBySlug failed:", err);
+        return null;
     }
 }

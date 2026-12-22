@@ -36,14 +36,20 @@ async function seed() {
     });
 
     try {
-        // 1. SiteProfile (singleton upsert by key)
+        // 1. SiteProfile (singleton upsert — preserve existing resourcesVisibility if already configured)
+        const existingProfile = await SiteProfile.collection.findOne({ key: SEED_SITE_PROFILE.key });
+        const profilePayload = {
+            ...SEED_SITE_PROFILE,
+            resourcesVisibility:
+                existingProfile?.resourcesVisibility || SEED_SITE_PROFILE.resourcesVisibility,
+        };
         const profileRes = await SiteProfile.updateOne(
             { key: SEED_SITE_PROFILE.key },
-            { $set: SEED_SITE_PROFILE },
+            { $set: profilePayload },
             { upsert: true }
         );
         console.log(
-            `✅ SiteProfile: ${profileRes.upsertedCount ? "created" : "updated"} ("${SEED_SITE_PROFILE.name}")`
+            `✅ SiteProfile: ${profileRes.upsertedCount ? "created" : "updated"} ("${SEED_SITE_PROFILE.name}", resourcesVisibility: "${profilePayload.resourcesVisibility}")`
         );
 
         // 2. Skills (idempotent upsert by name)

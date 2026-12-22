@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Film, Maximize2, X } from "lucide-react";
 import type { ProjectMediaDTO } from "@/lib/types";
 
@@ -115,28 +116,35 @@ export default function ProjectMediaViewer({
                 </div>
             )}
 
-            {/* Fullscreen Lightbox */}
-            {lightboxOpen && current.resourceType === "image" && (
-                <div
-                    className="fixed inset-0 z-[100] bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4"
-                    onClick={() => setLightboxOpen(false)}
-                >
-                    <button
-                        type="button"
+            {/* Fullscreen Lightbox (rendered in portal above sticky navbar) */}
+            {lightboxOpen &&
+                current.resourceType === "image" &&
+                typeof document !== "undefined" &&
+                createPortal(
+                    <div
+                        className="fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4"
                         onClick={() => setLightboxOpen(false)}
-                        aria-label="Close fullscreen viewer"
-                        className="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
                     >
-                        <X className="w-6 h-6" />
-                    </button>
-                    <img
-                        src={current.url}
-                        alt={current.caption || projectTitle}
-                        className="max-h-[88vh] max-w-[92vw] object-contain rounded-xl"
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                </div>
-            )}
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setLightboxOpen(false);
+                            }}
+                            aria-label="Close fullscreen viewer"
+                            className="fixed top-4 right-4 z-[10000] p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 border border-white/20 cursor-pointer"
+                        >
+                            <X className="w-6 h-6" />
+                        </button>
+                        <img
+                            src={current.url}
+                            alt={current.caption || projectTitle}
+                            className="max-h-[88vh] max-w-[92vw] object-contain rounded-xl"
+                            onClick={(e) => e.stopPropagation()}
+                        />
+                    </div>,
+                    document.body
+                )}
         </div>
     );
 }
