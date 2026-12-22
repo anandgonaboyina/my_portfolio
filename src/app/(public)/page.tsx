@@ -32,15 +32,29 @@ export default async function HomePage() {
                             aria-hidden="true"
                             className="w-full h-full object-cover object-center"
                         />
-                        {/* Directional dark scrim + silky bottom fade into the white Tech Stack section (no hard seam) */}
+                        {/* Directional dark scrim so left copy is razor-sharp and right monitors/bench shine */}
                         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/55 to-slate-950/15" />
-                        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-white via-white/55 to-transparent" />
+                        {/* Ultra-smooth industrial multi-stop dissolve into the white page canvas */}
+                        <div
+                            className="absolute inset-x-0 bottom-0 h-56 pointer-events-none"
+                            style={{
+                                background:
+                                    "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.06) 20%, rgba(255,255,255,0.22) 42%, rgba(255,255,255,0.52) 64%, rgba(255,255,255,0.84) 82%, #ffffff 100%)",
+                            }}
+                        />
+                        <div
+                            className="absolute inset-x-0 bottom-0 h-28 backdrop-blur-[3px] pointer-events-none"
+                            style={{
+                                maskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
+                                WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
+                            }}
+                        />
                     </div>
                 )}
 
                 <div
                     className={`relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 pt-0 pb-7 z-10 ${
-                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-28" : "lg:py-16"
+                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-36" : "lg:py-16"
                     }`}
                 >
                     {!profile.heroBannerUrl && (
@@ -322,11 +336,17 @@ export default async function HomePage() {
             {/* Compact Tech Stack Section */}
             <section
                 id="tech-stack"
-                className={`scroll-mt-16 relative bg-white py-8 sm:py-12 lg:py-14 border-b border-gray-100 z-10 ${
-                    profile.heroBannerUrl ? "lg:border-t-0" : "border-t"
+                className={`scroll-mt-16 relative bg-white pb-8 sm:pb-12 lg:pb-14 border-b border-gray-100 z-20 ${
+                    profile.heroBannerUrl
+                        ? "pt-8 sm:pt-12 lg:pt-0 lg:border-t-0"
+                        : "py-8 sm:py-12 lg:py-14 border-t"
                 }`}
             >
-                <div className="max-w-7xl mx-auto px-4 sm:px-6">
+                <div
+                    className={`max-w-7xl mx-auto px-4 sm:px-6 ${
+                        profile.heroBannerUrl ? "lg:-mt-12 relative z-20" : ""
+                    }`}
+                >
                     <FadeIn>
                         <div className="text-center mb-5 sm:mb-8">
                             <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">
