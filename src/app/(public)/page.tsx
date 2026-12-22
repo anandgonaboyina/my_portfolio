@@ -22,32 +22,28 @@ export default async function HomePage() {
 
     return (
         <div className="relative min-h-screen bg-gradient-to-br from-indigo-50 via-white to-blue-50 text-[var(--foreground)] font-sans overflow-x-clip pb-12">
-            {/* Compact Mobile-First Hero (+ Photoshop-style Alpha-Masked Desktop Banner) */}
-            <section id="hero" className="scroll-mt-20 relative overflow-hidden bg-white">
+            {/* Compact Mobile-First Hero (+ Seamless Multi-Stop Banner Dissolve) */}
+            <section
+                id="hero"
+                className="scroll-mt-20 relative overflow-hidden bg-white dark:bg-slate-950"
+            >
                 {profile.heroBannerUrl && (
                     <div
-                        className="hidden lg:block absolute inset-0 z-0 pointer-events-none"
+                        className="hidden lg:block absolute inset-0 z-0 pointer-events-none bg-cover bg-center bg-no-repeat"
                         style={{
-                            maskImage:
-                                "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 48%, rgba(0,0,0,0.75) 68%, rgba(0,0,0,0.28) 86%, rgba(0,0,0,0) 100%)",
-                            WebkitMaskImage:
-                                "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 48%, rgba(0,0,0,0.75) 68%, rgba(0,0,0,0.28) 86%, rgba(0,0,0,0) 100%)",
+                            backgroundImage: `url("${profile.heroBannerUrl}")`,
                         }}
                     >
-                        <img
-                            src={profile.heroBannerUrl}
-                            alt=""
-                            aria-hidden="true"
-                            className="w-full h-full object-cover object-center"
-                        />
-                        {/* Directional dark scrim masked together with the image so ZERO bottom seam exists */}
-                        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/55 to-slate-950/15" />
+                        {/* Left/center dark readability scrim so white text & CTAs stay razor-sharp */}
+                        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/55 to-slate-950/20" />
+                        {/* Layered smooth bottom fade spanning bottom ~40% of hero into page background */}
+                        <div className="absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-b from-transparent via-white/60 to-white dark:via-slate-950/65 dark:to-slate-950" />
                     </div>
                 )}
 
                 <div
                     className={`relative flex flex-col justify-center max-w-7xl mx-auto px-4 sm:px-6 pt-0 pb-7 z-10 ${
-                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-36" : "lg:py-16"
+                        profile.heroBannerUrl ? "lg:pt-16 lg:pb-28" : "lg:py-16"
                     }`}
                 >
                     {!profile.heroBannerUrl && (
@@ -304,16 +300,16 @@ export default async function HomePage() {
                                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#f8faff] via-[#f8faff]/70 to-transparent" />
                             </div>
 
-                            {/* Desktop: clean circular avatar with subtle frosted ring */}
+                            {/* Desktop: clean circular avatar with subtle frosted glassmorphic ring */}
                             <div className="hidden lg:block w-80 h-80 relative z-10">
                                 <div
                                     className={`absolute inset-0 rounded-full border-2 avatar-ring ${
                                         profile.heroBannerUrl
-                                            ? "border-sky-300/60"
+                                            ? "border-sky-300/60 shadow-[0_0_40px_rgba(56,189,248,0.25)]"
                                             : "border-blue-400/50"
                                     }`}
                                 />
-                                <div className="absolute inset-3.5 rounded-full overflow-hidden border-4 border-white/90 shadow-2xl avatar-pulse bg-slate-800">
+                                <div className="absolute inset-3.5 rounded-full overflow-hidden border-4 border-white/90 shadow-2xl avatar-pulse bg-slate-800 backdrop-blur-sm">
                                     <img
                                         src={profile.avatarUrl || "/profile.jpeg"}
                                         alt={`${profile.name} Profile`}
@@ -329,17 +325,13 @@ export default async function HomePage() {
             {/* Compact Tech Stack Section */}
             <section
                 id="tech-stack"
-                className={`scroll-mt-16 relative bg-white pb-8 sm:pb-12 lg:pb-14 border-b border-gray-100 z-20 ${
+                className={`scroll-mt-16 relative bg-white dark:bg-slate-950 pb-8 sm:pb-12 lg:pb-14 border-b border-gray-100 dark:border-slate-800 z-20 ${
                     profile.heroBannerUrl
-                        ? "pt-8 sm:pt-12 lg:pt-0 lg:border-t-0"
+                        ? "pt-8 sm:pt-10 lg:pt-6 lg:border-t-0"
                         : "py-8 sm:py-12 lg:py-14 border-t"
                 }`}
             >
-                <div
-                    className={`max-w-7xl mx-auto px-4 sm:px-6 ${
-                        profile.heroBannerUrl ? "lg:-mt-16 relative z-20" : ""
-                    }`}
-                >
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-20">
                     <FadeIn>
                         <div className="text-center mb-5 sm:mb-8">
                             <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">
