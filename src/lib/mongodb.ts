@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 
-const MONGODB_DB_NAME = process.env.MONGODB_DB_NAME || "my_portfolio";
+function cleanEnv(value?: string): string {
+    return (value || "").trim().replace(/^["']|["']$/g, "");
+}
+
+const MONGODB_DB_NAME = cleanEnv(process.env.MONGODB_DB_NAME) || "my_portfolio";
 
 interface MongooseCache {
     conn: typeof mongoose | null;
@@ -18,12 +22,20 @@ const cached: MongooseCache = global.__portfolioMongooseCache ?? {
 
 global.__portfolioMongooseCache = cached;
 
+export function getMongoUri(): string {
+    return cleanEnv(process.env.MONGODB_URI);
+}
+
+export function getMongoDbName(): string {
+    return MONGODB_DB_NAME;
+}
+
 export function isMongoConfigured(): boolean {
-    return Boolean(process.env.MONGODB_URI && process.env.MONGODB_URI.trim().length > 0);
+    return getMongoUri().length > 0;
 }
 
 export async function connectDB(): Promise<typeof mongoose> {
-    const uri = process.env.MONGODB_URI?.trim();
+    const uri = getMongoUri();
     if (!uri) {
         throw new Error(
             "Missing MONGODB_URI environment variable. Add it to .env (matching your MongoDB Atlas connection string)."
@@ -49,6 +61,10 @@ export async function connectDB(): Promise<typeof mongoose> {
         cached.conn = await cached.promise;
     } catch (err) {
         cached.promise = null;
+        console.error(
+            `[mongodb] Connection failed (db: "${MONGODB_DB_NAME}"):`,
+            err instanceof Error ? err.message : err
+        );
         throw err;
     }
 
