@@ -85,6 +85,7 @@ export interface GalleryItemDTO {
     caption: string;
     category: GalleryCategory;
     media: GalleryMediaDTO;
+    pinned: boolean;
     order: number;
     createdAt?: string;
     updatedAt?: string;

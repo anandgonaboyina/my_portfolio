@@ -276,6 +276,7 @@ export const SEED_GALLERY: Array<Omit<GalleryItemDTO, "id" | "createdAt" | "upda
             height: 0,
             aspectRatio: "3 / 4",
         },
+        pinned: true,
         order: 1,
     },
 ];

@@ -6,6 +6,7 @@ export interface IGalleryItem {
     caption: string;
     category: GalleryCategory;
     media: GalleryMediaDTO;
+    pinned: boolean;
     order: number;
     createdAt?: Date;
     updatedAt?: Date;
@@ -29,10 +30,18 @@ const GalleryItemSchema = new Schema<IGalleryItem>(
         caption: { type: String, default: "", trim: true },
         category: { type: String, enum: GALLERY_CATEGORIES, default: "Life/Tech", index: true },
         media: { type: GalleryMediaSchema, required: true },
+        pinned: { type: Boolean, default: false, index: true },
         order: { type: Number, default: 0, index: true },
     },
     { timestamps: true }
 );
+
+if (
+    mongoose.models.GalleryItem &&
+    !mongoose.models.GalleryItem.schema.path("pinned")
+) {
+    delete mongoose.models.GalleryItem;
+}
 
 const GalleryItem: Model<IGalleryItem> =
     mongoose.models.GalleryItem ||

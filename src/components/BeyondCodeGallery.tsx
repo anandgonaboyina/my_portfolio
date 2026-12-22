@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pin, Play, X } from "lucide-react";
 import { GALLERY_CATEGORIES, type GalleryItemDTO } from "@/lib/types";
 
 export default function BeyondCodeGallery({
@@ -53,7 +53,7 @@ export default function BeyondCodeGallery({
 
     if (items.length === 0) {
         return (
-            <p className="text-center w-full text-gray-400 py-10 text-sm">
+            <p className="text-center w-full text-slate-400 py-10 text-sm">
                 No moments uploaded yet.
             </p>
         );
@@ -113,7 +113,7 @@ export default function BeyondCodeGallery({
                           className="max-w-5xl w-full max-h-[88vh] flex flex-col items-center gap-4 pt-10 sm:pt-4"
                           onClick={(e) => e.stopPropagation()}
                       >
-                          <div className="relative w-full flex items-center justify-center max-h-[70vh] overflow-hidden rounded-2xl bg-black/50">
+                          <div className="relative w-full flex items-center justify-center max-h-[70vh] overflow-hidden rounded-2xl bg-slate-900 border border-slate-800">
                               {activeItem.media.resourceType === "video" ? (
                                   <video
                                       src={activeItem.media.url}
@@ -131,7 +131,7 @@ export default function BeyondCodeGallery({
                               )}
                           </div>
                           <div className="text-center max-w-2xl px-2">
-                              <span className="inline-block px-3 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-semibold mb-2">
+                              <span className="inline-block px-3 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 text-xs font-semibold mb-2">
                                   {activeItem.category} • {lightboxIdx + 1} / {filtered.length}
                               </span>
                               <h3 className="text-white font-bold text-base sm:text-xl">
@@ -164,10 +164,10 @@ export default function BeyondCodeGallery({
                                     setActiveCategory(tab);
                                     setLightboxIdx(null);
                                 }}
-                                className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
                                     active
-                                        ? "bg-gray-900 text-white shadow-sm"
-                                        : "bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900"
+                                        ? "bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25"
+                                        : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white"
                                 }`}
                             >
                                 {tab}
@@ -177,10 +177,7 @@ export default function BeyondCodeGallery({
                 </div>
             )}
 
-            {/* True Snake / Masonry Grid:
-                Equal column widths, zero cropping, zero forced ratio —
-                every photo/video scales proportionally to its column width
-                (horizontal stays horizontal, vertical stays vertical, compact scale). */}
+            {/* True Snake / Masonry Grid with crisp dark borders */}
             <div
                 className={`masonry-grid ${
                     compact ? "columns-2" : "columns-2 sm:columns-3 lg:columns-4"
@@ -191,7 +188,7 @@ export default function BeyondCodeGallery({
                         key={item.id || idx}
                         type="button"
                         onClick={() => setLightboxIdx(idx)}
-                        className="gallery-card break-inside-avoid mb-2.5 sm:mb-3.5 w-full block text-left relative rounded-xl sm:rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-shadow duration-300 bg-slate-900 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="gallery-card break-inside-avoid mb-2.5 sm:mb-3.5 w-full block text-left relative rounded-xl sm:rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/60 hover:border-slate-600/80 shadow-sm hover:shadow-xl transition-all duration-300 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
                     >
                         {item.media.resourceType === "video" ? (
                             <div className="relative w-full">
@@ -202,7 +199,7 @@ export default function BeyondCodeGallery({
                                     preload="metadata"
                                     className="w-full h-auto block"
                                 />
-                                <span className="absolute top-2 right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-950/70 text-white flex items-center justify-center backdrop-blur-sm border border-white/20">
+                                <span className="absolute top-2 right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-950/75 text-white flex items-center justify-center backdrop-blur-sm border border-white/20">
                                     <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                                 </span>
                             </div>
@@ -215,13 +212,21 @@ export default function BeyondCodeGallery({
                             />
                         )}
 
-                        {/* Category badge */}
-                        <span className="absolute top-2 left-2 px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-950/65 text-white text-[9px] sm:text-[10px] font-semibold backdrop-blur-sm border border-white/15">
-                            {item.category}
-                        </span>
+                        {/* Top badges: Category + optional Pin */}
+                        <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
+                            <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-950/75 text-slate-100 text-[9px] sm:text-[10px] font-semibold backdrop-blur-sm border border-white/15 truncate">
+                                {item.category}
+                            </span>
+                            {item.pinned && (
+                                <span className="p-1 sm:px-1.5 sm:py-0.5 rounded-full bg-amber-400/95 text-slate-950 text-[9px] font-bold inline-flex items-center gap-0.5 flex-shrink-0">
+                                    <Pin className="w-2.5 h-2.5 fill-current" />
+                                    <span className="hidden sm:inline">Pin</span>
+                                </span>
+                            )}
+                        </div>
 
                         {/* Always-visible clean bottom gradient caption bar */}
-                        <div className="gallery-card-overlay absolute inset-x-0 bottom-0 pt-7 pb-2 px-2 sm:pt-9 sm:pb-2.5 sm:px-3 bg-gradient-to-t from-black/82 via-black/42 to-transparent text-white">
+                        <div className="gallery-card-overlay absolute inset-x-0 bottom-0 pt-7 pb-2 px-2 sm:pt-9 sm:pb-2.5 sm:px-3 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent text-white">
                             <div className="gallery-card-caption">
                                 <h3 className="text-[11px] sm:text-xs font-bold leading-snug line-clamp-2">
                                     {item.title}

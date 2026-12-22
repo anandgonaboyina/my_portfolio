@@ -8,6 +8,7 @@ import {
     Film,
     Loader2,
     Pencil,
+    Pin,
     Plus,
     Trash2,
     X,
@@ -28,6 +29,7 @@ type GalleryForm = {
     title: string;
     caption: string;
     category: GalleryCategory;
+    pinned: boolean;
     order: number;
     media: ProjectMediaDTO[];
 };
@@ -36,6 +38,7 @@ const EMPTY_GALLERY: GalleryForm = {
     title: "",
     caption: "",
     category: "Hardware/IoT",
+    pinned: false,
     order: 0,
     media: [],
 };
@@ -127,6 +130,7 @@ export default function AdminGalleryPage() {
             title: item.title,
             caption: item.caption || "",
             category: item.category,
+            pinned: Boolean(item.pinned),
             order: item.order ?? 0,
             media: item.media?.url
                 ? [
@@ -161,6 +165,7 @@ export default function AdminGalleryPage() {
                 title: form.title.trim(),
                 caption: form.caption.trim(),
                 category: form.category,
+                pinned: form.pinned,
                 order: Number(form.order) || 0,
                 media: {
                     url: m.url,
@@ -206,6 +211,21 @@ export default function AdminGalleryPage() {
             toast.error(err instanceof Error ? err.message : "Delete failed.");
         } finally {
             setIsDeleting(false);
+        }
+    };
+
+    const handleTogglePinned = async (item: GalleryItemDTO) => {
+        try {
+            const res = await fetch(`/api/gallery/${item.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pinned: !item.pinned }),
+            });
+            if (!res.ok) throw new Error("Update failed");
+            toast.success(item.pinned ? "Unpinned from Home." : "Pinned to Home!");
+            await fetchGallery();
+        } catch {
+            toast.error("Failed to update pinned flag.");
         }
     };
 
@@ -331,6 +351,18 @@ export default function AdminGalleryPage() {
                     />
                 </div>
 
+                <label className="flex items-center gap-2.5 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer w-full sm:w-fit">
+                    <input
+                        type="checkbox"
+                        checked={form.pinned}
+                        onChange={(e) => setForm({ ...form, pinned: e.target.checked })}
+                        className="w-4 h-4 accent-amber-500"
+                    />
+                    <span className="text-sm font-bold text-slate-800 inline-flex items-center gap-1.5">
+                        <Pin className="w-4 h-4 text-amber-500" /> Pin to Home Beyond Code
+                    </span>
+                </label>
+
                 <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
                         Photo or Video * (stored in portfolio/gallery/ or portfolio/videos/)
@@ -407,6 +439,11 @@ export default function AdminGalleryPage() {
                                     <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-bold backdrop-blur-sm">
                                         {item.category}
                                     </span>
+                                    {item.pinned && (
+                                        <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold inline-flex items-center gap-1 shadow">
+                                            <Pin className="w-3 h-3 fill-current" /> Pinned
+                                        </span>
+                                    )}
                                     {item.media.resourceType === "video" && (
                                         <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-purple-600 text-white text-[10px] font-bold inline-flex items-center gap-1">
                                             <Film className="w-3 h-3" /> Video
@@ -447,6 +484,18 @@ export default function AdminGalleryPage() {
                                         <div className="flex items-center gap-1.5">
                                             <button
                                                 type="button"
+                                                onClick={() => void handleTogglePinned(item)}
+                                                className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                                                    item.pinned
+                                                        ? "border-amber-300 bg-amber-50 text-amber-600"
+                                                        : "border-slate-200 text-slate-400 hover:text-amber-500"
+                                                }`}
+                                                title={item.pinned ? "Unpin from Home" : "Pin to Home"}
+                                            >
+                                                <Pin className={`w-3.5 h-3.5 ${item.pinned ? "fill-current" : ""}`} />
+                                            </button>
+                                            <button
+                                                type="button"
                                                 onClick={() => handleEdit(item)}
                                                 className="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-xs inline-flex items-center gap-1 cursor-pointer"
                                             >
@@ -480,6 +529,7 @@ export default function AdminGalleryPage() {
                               title: form.title,
                               caption: form.caption,
                               category: form.category,
+                              pinned: form.pinned,
                               order: form.order,
                           }
                         : null
@@ -491,6 +541,7 @@ export default function AdminGalleryPage() {
                         title: data.title,
                         caption: data.caption,
                         category: data.category,
+                        pinned: Boolean(data.pinned),
                         order: data.order,
                     }));
                     toast.info("Gallery fields populated! Now upload your photo or video manually.");

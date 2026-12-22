@@ -40,10 +40,10 @@ export default function ProjectsCatalog({ projects }: { projects: ProjectDTO[] }
                             key={cat}
                             type="button"
                             onClick={() => setActiveCategory(cat)}
-                            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition cursor-pointer ${
                                 activeCategory === cat
-                                    ? "bg-blue-600 text-white shadow-sm"
-                                    : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-100"
+                                    ? "bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25"
+                                    : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white"
                             }`}
                         >
                             {cat}
@@ -52,19 +52,19 @@ export default function ProjectsCatalog({ projects }: { projects: ProjectDTO[] }
                 </div>
 
                 <div className="relative w-full sm:w-72">
-                    <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                         type="search"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Search projects or stack..."
-                        className="w-full pl-10 pr-4 py-2 rounded-full border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                        className="w-full pl-10 pr-4 py-2 rounded-full border border-slate-800 bg-slate-900 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500/50"
                     />
                 </div>
             </div>
 
             {filtered.length === 0 ? (
-                <p className="text-center text-gray-500 py-20 text-lg">
+                <p className="text-center text-slate-400 py-20 text-lg">
                     No matching projects found.
                 </p>
             ) : (

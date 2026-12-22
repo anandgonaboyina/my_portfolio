@@ -32,6 +32,7 @@ async function handleUpdate(
             caption: raw.caption ?? existing.caption,
             category: raw.category ?? existing.category,
             media: raw.media ?? existing.media,
+            pinned: raw.pinned ?? existing.pinned ?? false,
             order: raw.order ?? existing.order,
         });
 
@@ -52,6 +53,7 @@ async function handleUpdate(
         existing.title = data.title;
         existing.caption = data.caption;
         existing.category = data.category;
+        existing.pinned = data.pinned;
         existing.order = data.order;
         existing.media = {
             ...data.media,

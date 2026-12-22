@@ -142,6 +142,7 @@ export const galleryPayloadSchema = z.object({
     caption: z.string().trim().max(500).default(""),
     category: z.enum(GALLERY_CATEGORIES).default("Life/Tech"),
     media: galleryMediaSchema,
+    pinned: z.boolean().default(false),
     order: z.number().int().default(0),
 });
 
@@ -149,6 +150,7 @@ export const galleryImportSchema = z.object({
     title: z.string().trim().min(2, "Title is required").max(140),
     caption: z.string().trim().max(500).default(""),
     category: z.enum(GALLERY_CATEGORIES).default("Life/Tech"),
+    pinned: z.boolean().default(false),
     order: z.number().int().default(0),
 });
 
@@ -353,6 +355,7 @@ export const SCHEMA_TEMPLATES = {
         title: "ESP32 OLED Desk Monitor Build",
         caption: "Custom soldered enclosure wired to live weather and system stats.",
         category: "Hardware/IoT",
+        pinned: false,
         order: 0,
     },
     resource: {

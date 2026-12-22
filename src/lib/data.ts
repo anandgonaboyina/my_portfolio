@@ -94,6 +94,7 @@ export function serializeGalleryItem(doc: Record<string, unknown>): GalleryItemD
             height: Number(media.height ?? 0),
             aspectRatio: String(media.aspectRatio || "4 / 3"),
         },
+        pinned: Boolean(doc.pinned),
         order: Number(doc.order ?? 0),
         createdAt: doc.createdAt ? new Date(doc.createdAt as string).toISOString() : undefined,
         updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,

@@ -16,7 +16,7 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
             : availableCategories.filter((c) => c === activeCategory);
 
     if (skills.length === 0) {
-        return <p className="text-center text-gray-400 py-6 text-sm">No skills added yet.</p>;
+        return <p className="text-center text-slate-400 py-6 text-sm">No skills added yet.</p>;
     }
 
     return (
@@ -30,10 +30,10 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                             key={tab}
                             type="button"
                             onClick={() => setActiveCategory(tab)}
-                            className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                            className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
                                 active
-                                    ? "bg-blue-600 text-white shadow-sm shadow-blue-500/25"
-                                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900"
+                                    ? "bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25"
+                                    : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white"
                             }`}
                         >
                             {tab}
@@ -49,11 +49,11 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                     return (
                         <div
                             key={category}
-                            className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-3.5 sm:p-4"
+                            className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5 sm:p-4"
                         >
-                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center justify-between">
+                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
                                 <span>{category}</span>
-                                <span className="text-[10px] font-semibold text-slate-400">
+                                <span className="text-[10px] font-semibold text-slate-500">
                                     {catSkills.length}
                                 </span>
                             </h3>
@@ -61,7 +61,7 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                                 {catSkills.map((skill) => (
                                     <div
                                         key={skill.id}
-                                        className="skill-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white text-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.04)] max-w-full"
+                                        className="skill-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/80 text-slate-200 hover:border-sky-500/50 max-w-full"
                                     >
                                         {skill.logoUrl ? (
                                             <img
@@ -71,7 +71,7 @@ export default function TechStackSection({ skills }: { skills: SkillDTO[] }) {
                                                 className="w-4 h-4 sm:w-5 sm:h-5 object-contain flex-shrink-0"
                                             />
                                         ) : (
-                                            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-blue-50 text-blue-600 font-bold text-[10px] inline-flex items-center justify-center flex-shrink-0">
+                                            <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-sky-500/20 text-sky-300 font-bold text-[10px] inline-flex items-center justify-center flex-shrink-0">
                                                 {skill.name.charAt(0)}
                                             </span>
                                         )}
