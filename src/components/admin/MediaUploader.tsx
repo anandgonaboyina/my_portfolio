@@ -11,6 +11,7 @@ import {
     Film,
 } from "lucide-react";
 import type { ProjectMediaDTO } from "@/lib/types";
+import { inferFileMimeType, uploadFileDirectToCloudinary } from "@/lib/cloudinary-client";
 import { useToast } from "./Toast";
 
 interface MediaUploaderProps {
@@ -53,10 +54,11 @@ export default function MediaUploader({
         const files = Array.from(fileList);
         if (files.length === 0) return;
 
-        // Validate client-side before hitting server
+        // Validate client-side before requesting an upload signature
         for (const file of files) {
-            const isVideo = file.type.startsWith("video/");
-            const isImage = file.type.startsWith("image/");
+            const mime = inferFileMimeType(file.name, file.type);
+            const isVideo = mime.startsWith("video/");
+            const isImage = mime.startsWith("image/");
             if (!isImage && (!isVideo || !allowVideo)) {
                 toast.error(`Unsupported file type: ${file.name}`);
                 return;
@@ -77,16 +79,11 @@ export default function MediaUploader({
                 const file = toUpload[i];
                 setUploadStatus(`Uploading ${i + 1} of ${toUpload.length}: ${file.name}`);
 
-                const fd = new FormData();
-                fd.append("file", file);
-                fd.append("target", target);
-                if (slug) fd.append("slug", slug);
-
-                const res = await fetch("/api/upload", { method: "POST", body: fd });
-                const data = await res.json();
-                if (!res.ok) {
-                    throw new Error(data.error || `Failed to upload ${file.name}`);
-                }
+                const data = await uploadFileDirectToCloudinary({
+                    file,
+                    target,
+                    slug,
+                });
 
                 const newAsset: ProjectMediaDTO = {
                     url: data.url,

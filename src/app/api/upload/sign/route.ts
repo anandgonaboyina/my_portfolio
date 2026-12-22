@@ -48,9 +48,14 @@ export async function POST(req: Request) {
 
         const { fileName, fileType, fileSize, target, slug } = parsed.data;
         const mime = fileType.toLowerCase();
-        const isPdf = ALLOWED_PDF_TYPES.has(mime) || fileName.toLowerCase().endsWith(".pdf");
-        const isVideo = ALLOWED_VIDEO_TYPES.has(mime);
-        const isImage = ALLOWED_IMAGE_TYPES.has(mime);
+        const lowerName = fileName.toLowerCase();
+        const isPdf = ALLOWED_PDF_TYPES.has(mime) || lowerName.endsWith(".pdf");
+        const isVideo =
+            ALLOWED_VIDEO_TYPES.has(mime) ||
+            (!mime && /\.(mp4|webm|mov)$/i.test(lowerName));
+        const isImage =
+            ALLOWED_IMAGE_TYPES.has(mime) ||
+            (!mime && /\.(jpe?g|png|webp|gif|avif)$/i.test(lowerName));
         const allowPdf = target === "resource_public" || target === "resource_protected";
 
         let resourceType: CloudinaryResourceType;

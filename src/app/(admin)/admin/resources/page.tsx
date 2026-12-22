@@ -38,6 +38,10 @@ import {
     type ResourcesVisibility,
 } from "@/lib/types";
 import { resourceImportSchema, SCHEMA_TEMPLATES, slugify } from "@/lib/validation";
+import {
+    safeJsonParse as safeJson,
+    uploadFileDirectToCloudinary as uploadDirectToCloudinary,
+} from "@/lib/cloudinary-client";
 import CollapsibleSection from "@/components/admin/CollapsibleSection";
 import ConfirmModal from "@/components/admin/ConfirmModal";
 import JsonImportModal from "@/components/admin/JsonImportModal";
@@ -109,80 +113,6 @@ const VISIBILITY_OPTIONS: Array<{
     { value: "coming_soon", label: "Coming Soon", hint: "Shows 'Soon' teaser badge", icon: Clock },
     { value: "visible", label: "Live", hint: "Fully visible in public navbar", icon: Eye },
 ];
-
-async function safeJson(res: Response): Promise<Record<string, unknown>> {
-    const text = await res.text();
-    try {
-        return text ? (JSON.parse(text) as Record<string, unknown>) : {};
-    } catch {
-        throw new Error(
-            text.slice(0, 140) || `Server returned non-JSON response (HTTP ${res.status}).`
-        );
-    }
-}
-
-/**
- * Direct browser -> Cloudinary signed upload.
- * Bypasses Next.js / Vercel request body size limits completely (fixes video/large PDF errors).
- */
-async function uploadDirectToCloudinary(params: {
-    file: File;
-    target: "resource_public" | "resource_protected" | "resource_preview";
-    slug?: string;
-}): Promise<{
-    url: string;
-    publicId: string;
-    resourceType: CloudinaryResourceType;
-    deliveryType: CloudinaryDeliveryType;
-}> {
-    const signRes = await fetch("/api/upload/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            fileName: params.file.name,
-            fileType: params.file.type || "",
-            fileSize: params.file.size,
-            target: params.target,
-            slug: params.slug || "",
-        }),
-    });
-    const signData = await safeJson(signRes);
-    if (!signRes.ok) {
-        throw new Error(String(signData.error || "Failed to prepare upload signature."));
-    }
-
-    const fd = new FormData();
-    fd.append("file", params.file);
-    fd.append("api_key", String(signData.apiKey));
-    fd.append("timestamp", String(signData.timestamp));
-    fd.append("signature", String(signData.signature));
-    fd.append("folder", String(signData.folder));
-    fd.append("type", String(signData.type));
-    if (signData.publicId) {
-        fd.append("public_id", String(signData.publicId));
-    }
-
-    const cloudRes = await fetch(String(signData.uploadUrl), {
-        method: "POST",
-        body: fd,
-    });
-    const cloudData = await safeJson(cloudRes);
-    if (!cloudRes.ok) {
-        const errObj = cloudData.error as { message?: string } | undefined;
-        throw new Error(errObj?.message || `Cloudinary upload failed (HTTP ${cloudRes.status}).`);
-    }
-
-    const rawType = String(cloudData.resource_type || signData.resourceType);
-    const detectedType: CloudinaryResourceType =
-        rawType === "video" ? "video" : rawType === "raw" ? "raw" : "image";
-
-    return {
-        url: String(cloudData.secure_url || ""),
-        publicId: String(cloudData.public_id || ""),
-        resourceType: detectedType,
-        deliveryType: signData.type === "authenticated" ? "authenticated" : "upload",
-    };
-}
 
 export default function AdminResourcesPage() {
     const toast = useToast();
