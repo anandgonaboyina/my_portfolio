@@ -1,29 +1,56 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db"
+import { connectDB } from "@/lib/mongodb";
+import { requireAdminApi } from "@/lib/auth";
+import { skillPayloadSchema } from "@/lib/validation";
+import { serializeSkill } from "@/lib/data";
+import Skill from "@/models/Skill";
+
 export async function GET() {
     try {
-        const query = `SELECT * FROM portfolio_skills ORDER BY category ASC`;
-        const [rows] = await pool.execute(query);
-        return NextResponse.json(rows)
-    }
-    catch (error) {
-        console.error("Database GET error", error);
-        return NextResponse.json({ error: "Failed to fetch skills" }, { status: 500 })
+        await connectDB();
+        const docs = await Skill.find().sort({ order: 1, name: 1 }).lean();
+        return NextResponse.json(
+            docs.map((doc) => serializeSkill(doc as unknown as Record<string, unknown>))
+        );
+    } catch (error) {
+        console.error("[api/skills] GET error:", error);
+        return NextResponse.json({ error: "Failed to fetch skills." }, { status: 500 });
     }
 }
 
-
 export async function POST(req: Request) {
+    const authResult = await requireAdminApi();
+    if (!authResult.authorized) return authResult.response;
+
     try {
-        const body = await req.json();
-        const { name, category, logo } = body;
-        const query = `INSERT INTO portfolio_skills (name, category, logo) VALUES (?, ?, ?)`;
-        const values = [name, category, logo];
-        const [rows] = await pool.execute(query, values);
-        return NextResponse.json({ message: "skill Added successfully" }, { status: 201 })
-    }
-    catch (error) {
-        console.error("Database POST Error", error);
-        return NextResponse.json({ error: "Failed to Add skill" }, { status: 500 })
+        const raw = await req.json();
+        const parsed = skillPayloadSchema.safeParse(raw);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: "Validation failed.", details: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
+        }
+
+        await connectDB();
+        const created = await Skill.create(parsed.data);
+        return NextResponse.json(
+            serializeSkill(created.toObject() as unknown as Record<string, unknown>),
+            { status: 201 }
+        );
+    } catch (error: unknown) {
+        console.error("[api/skills] POST error:", error);
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            (error as { code?: number }).code === 11000
+        ) {
+            return NextResponse.json(
+                { error: "A skill with this name already exists." },
+                { status: 409 }
+            );
+        }
+        return NextResponse.json({ error: "Failed to create skill." }, { status: 500 });
     }
 }

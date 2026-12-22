@@ -14,9 +14,9 @@ export default function ManagementWarning() {
                     If you are a recruiter, feel free to explore the public site!
                 </p>
                 <div className="flex flex-col gap-4">
-                    <Link href="/admin" className="bg-black text-sm text-white px-4 py-4 rounded-lg font-bold hover:bg-gray-800 transition">
+                    <a href="/admin" className="bg-black text-sm text-white px-4 py-4 rounded-lg font-bold hover:bg-gray-800 transition">
                         Proceed to Admin Login &rarr;
-                    </Link>
+                    </a>
                     <Link href="/" className="text-blue-600 font-bold hover:underline">
                         &larr; Return to Portfolio
                     </Link>

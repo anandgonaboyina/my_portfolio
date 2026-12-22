@@ -1,39 +1,121 @@
-import { v2 as cloudinary } from "cloudinary";
 import { NextResponse } from "next/server";
+import { requireAdminApi } from "@/lib/auth";
+import {
+    destroyCloudinaryMedia,
+    resolveUploadFolder,
+    uploadCloudinaryMedia,
+    validateUploadFile,
+} from "@/lib/cloudinary";
+import { z } from "zod";
 
-// Configure Cloudinary with your environment variables
-cloudinary.config({
-    cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
+const targetSchema = z.enum(["project", "gallery", "video", "profile", "skill"]).default("project");
+
+const deleteSchema = z.object({
+    publicId: z.string().trim().min(1, "publicId is required"),
+    resourceType: z.enum(["image", "video"]).default("image"),
 });
 
 export async function POST(req: Request) {
+    const authResult = await requireAdminApi();
+    if (!authResult.authorized) return authResult.response;
+
     try {
         const formData = await req.formData();
-        const file = formData.get("file") as File;
+        const targetRaw = String(formData.get("target") || "project");
+        const parsedTarget = targetSchema.safeParse(targetRaw);
+        const target = parsedTarget.success ? parsedTarget.data : "project";
+        const slug = String(formData.get("slug") || "").trim();
 
-        if (!file) {
-            return NextResponse.json({ error: "No file provided" }, { status: 400 });
+        const collectedFiles: File[] = [];
+        const single = formData.get("file");
+        if (single instanceof File && single.size > 0) {
+            collectedFiles.push(single);
+        }
+        for (const entry of formData.getAll("files")) {
+            if (entry instanceof File && entry.size > 0) {
+                collectedFiles.push(entry);
+            }
         }
 
-        const arrayBuffer = await file.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
+        if (collectedFiles.length === 0) {
+            return NextResponse.json({ error: "No file(s) provided." }, { status: 400 });
+        }
 
-        const uploadResult = await new Promise((resolve, reject) => {
-            const uploadStream = cloudinary.uploader.upload_stream(
-                { folder: "anand_portfolio" }, // This creates a neat folder in your Cloudinary account
-                (error, result) => {
-                    if (error) reject(error);
-                    else resolve(result);
+        const uploaded = [];
+        for (const file of collectedFiles) {
+            const validation = validateUploadFile(file);
+            if (!validation.ok || !validation.resourceType) {
+                // Roll back any files already uploaded in this batch to avoid orphans
+                if (uploaded.length > 0) {
+                    await Promise.allSettled(
+                        uploaded.map((item) =>
+                            destroyCloudinaryMedia({
+                                publicId: item.publicId,
+                                resourceType: item.resourceType,
+                            })
+                        )
+                    );
                 }
-            );
-            uploadStream.end(buffer);
-        });
-        return NextResponse.json({ secure_url: (uploadResult as any).secure_url }, { status: 200 });
+                return NextResponse.json(
+                    { error: validation.error || "Invalid upload file." },
+                    { status: 400 }
+                );
+            }
 
+            const buffer = Buffer.from(await file.arrayBuffer());
+            const folder = resolveUploadFolder(target, validation.resourceType, slug);
+            const result = await uploadCloudinaryMedia({
+                buffer,
+                folder,
+                resourceType: validation.resourceType,
+            });
+            uploaded.push(result);
+        }
+
+        // Preserve backward compatibility with single-file response shape + include `files` array
+        const first = uploaded[0];
+        return NextResponse.json(
+            {
+                ...first,
+                secure_url: first.url,
+                public_id: first.publicId,
+                files: uploaded,
+            },
+            { status: 200 }
+        );
     } catch (error) {
-        console.error("Cloudinary Upload Error:", error);
-        return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+        console.error("[api/upload] POST error:", error);
+        const message =
+            error instanceof Error ? error.message : "Cloudinary upload failed.";
+        return NextResponse.json({ error: message }, { status: 500 });
+    }
+}
+
+export async function DELETE(req: Request) {
+    const authResult = await requireAdminApi();
+    if (!authResult.authorized) return authResult.response;
+
+    try {
+        const body = await req.json();
+        const parsed = deleteSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: parsed.error.issues[0]?.message || "Invalid payload." },
+                { status: 400 }
+            );
+        }
+
+        const res = await destroyCloudinaryMedia({
+            publicId: parsed.data.publicId,
+            resourceType: parsed.data.resourceType,
+        });
+
+        return NextResponse.json(
+            { ok: res.ok, publicId: res.publicId },
+            { status: res.ok ? 200 : 502 }
+        );
+    } catch (error) {
+        console.error("[api/upload] DELETE error:", error);
+        return NextResponse.json({ error: "Failed to delete media asset." }, { status: 500 });
     }
 }

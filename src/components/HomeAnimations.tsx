@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, ReactNode } from "react";
+import { useEffect, useRef, ReactNode } from "react";
 
 /* ────────────────────────────────────────────────────────────
    FadeIn – triggers a CSS class when element enters viewport
@@ -93,20 +93,5 @@ export function Typewriter({ strings }: { strings: string[] }) {
 
     return (
         <span ref={ref} className="typewriter-text" aria-live="polite" />
-    );
-}
-
-
-
-/* ────────────────────────────────────────────────────────────
-   ScrollIndicator – animated scroll-down arrow in hero
-─────────────────────────────────────────────────────────────*/
-export function ScrollIndicator() {
-    return (
-        <div className="scroll-indicator" aria-hidden="true">
-            <div className="scroll-mouse">
-                <div className="scroll-wheel" />
-            </div>
-        </div>
     );
 }

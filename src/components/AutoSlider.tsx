@@ -26,7 +26,7 @@ export default function AutoSlider({ children, interval = 4000 }: { children: Re
     return (
         <div
             ref={scrollRef}
-            className="flex overflow-x-auto gap-4 md:gap-6 pb-8 snap-x snap-mandatory hide-scrollbar"
+            className="flex overflow-x-auto gap-3 sm:gap-5 pb-4 snap-x snap-mandatory hide-scrollbar"
         >
             {children}
         </div>

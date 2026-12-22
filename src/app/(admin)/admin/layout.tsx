@@ -1,57 +1,91 @@
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { SignOutButton } from "@clerk/nextjs"
+import { SignOutButton } from "@clerk/nextjs";
 import Link from "next/link";
+import { getPrimaryUserEmail, isUserAuthorizedAdmin } from "@/lib/auth";
+import AdminSideBar from "@/components/AdminSideBar";
+import AdminModeToggle from "@/components/admin/AdminModeToggle";
+import { ToastProvider } from "@/components/admin/Toast";
 
-const ALLOWED_EMAILS = [
-    "anandsuperuser@gmail.com",
-    "anandgonaboyina@gmail.com",
-    "sativeeramma@gmail.com"
-];
+export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-    // Fetch the currently logged-in user securely from the server
     const user = await currentUser();
-
-    // If somehow they bypassed middleware, redirect to sign in
     if (!user) {
         redirect("/sign-in");
     }
-    const userEmail = user.emailAddresses[0]?.emailAddress;
 
-    if (!ALLOWED_EMAILS.includes(userEmail)) {
+    const userEmail = getPrimaryUserEmail(user);
+    const authorized = isUserAuthorizedAdmin(user);
+
+    if (!authorized) {
+        const missingEnv = !process.env.ADMIN_EMAIL && !process.env.ADMIN_USER_ID;
         return (
-            <div className="min-h-screen bg-gray-900 text-white flex flex-col items-center justify-center p-8 text-center">
-                <svg className="w-24 h-24 text-red-500 mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8V7a4 4 0 00-8 0v4h8z"></path>
-                </svg>
-                <h1 className="text-4xl font-extrabold mb-4 text-red-500">Security Breach Attempted</h1>
-                <p className="text-xl text-gray-300 max-w-lg mb-8">
-                    Not authorized. This vault is strictly restricted to <span className="text-transparent font-bold bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
-                        Anand Kumar
-                    </span> for Adding skills and Projects.
-                    <br /><br />
-                    Logged in as: <span className="font-bold text-white">{userEmail}</span>
+            <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-8 text-center">
+                <div className="w-20 h-20 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center mb-6">
+                    <svg className="w-10 h-10 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                        />
+                    </svg>
+                </div>
+                <h1 className="text-3xl sm:text-4xl font-extrabold mb-3 text-rose-400">
+                    Access Restricted
+                </h1>
+                <p className="text-base sm:text-lg text-slate-300 max-w-lg mb-6 leading-relaxed">
+                    {missingEnv ? (
+                        <>
+                            Admin authorization is not configured yet. Set{" "}
+                            <code className="px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 font-mono text-sm">
+                                ADMIN_EMAIL
+                            </code>{" "}
+                            (or{" "}
+                            <code className="px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 font-mono text-sm">
+                                ADMIN_USER_ID
+                            </code>
+                            ) in <code className="font-mono text-sm">.env</code> and restart the server.
+                        </>
+                    ) : (
+                        <>
+                            This admin workspace is restricted strictly to the portfolio owner.
+                            <br />
+                            <br />
+                            Signed in as: <span className="font-bold text-white">{userEmail}</span>
+                        </>
+                    )}
                 </p>
-                <SignOutButton>
-                    <Link href="/" className="bg-blue-600 text-white px-8 py-4 rounded-lg font-bold hover:bg-blue-700 transition">
-                        SignOut & Return to Public Portfolio
+                <div className="flex flex-wrap justify-center gap-3">
+                    <SignOutButton>
+                        <button
+                            type="button"
+                            className="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition cursor-pointer"
+                        >
+                            Sign Out
+                        </button>
+                    </SignOutButton>
+                    <Link
+                        href="/"
+                        className="bg-slate-800 text-slate-200 px-6 py-3 rounded-xl font-bold hover:bg-slate-700 transition"
+                    >
+                        Return to Portfolio
                     </Link>
-                </SignOutButton>
+                </div>
             </div>
         );
     }
 
-    // If they ARE on the list, render the Admin UI normally!
     return (
-        <div className="min-h-screen bg-gray-50 text-black">
-            <nav className="bg-blue-900 text-white p-4 shadow-md">
-                <div className="max-w-6xl mx-auto flex justify-between items-center">
-                    <span className="font-bold text-xl">Anand's Command Center</span>
-                    <Link href="/" className="text-blue-200 hover:text-white transition">Exit to Live Site &rarr;</Link>
-                </div>
-            </nav>
-            {children}
-        </div>
+        <ToastProvider>
+            <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
+                <AdminSideBar userEmail={userEmail} />
+                <main className="flex-1 min-w-0 p-3 sm:p-5 lg:p-7 max-w-6xl w-full mx-auto overflow-x-clip">
+                    <AdminModeToggle />
+                    {children}
+                </main>
+            </div>
+        </ToastProvider>
     );
 }

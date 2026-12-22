@@ -50,13 +50,6 @@ body {
   transform: none;
 }
 
-/* ── Skill Bar ────────────────────────────────────────────── */
-.skill-bar-fill {
-  background: linear-gradient(90deg, var(--accent) 0%, #818cf8 100%);
-  width: 0%;
-  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 /* ── Typewriter cursor ────────────────────────────────────── */
 .typewriter-text::after {
   content: "|";
@@ -87,40 +80,6 @@ body {
 @keyframes float-up {
   0%   { transform: translateY(0) rotate(0deg); opacity: var(--p-opacity, 0.12); }
   100% { transform: translateY(-110vh) rotate(720deg); opacity: 0; }
-}
-
-/* ════════════════════════════════════════════════════════════
-   SCROLL INDICATOR
-════════════════════════════════════════════════════════════ */
-.scroll-indicator {
-  display: flex;
-  justify-content: center;
-  padding-top: 2.5rem;
-  animation: bounce 2s ease-in-out infinite;
-}
-.scroll-mouse {
-  width: 26px;
-  height: 42px;
-  border: 2px solid var(--accent);
-  border-radius: 14px;
-  display: flex;
-  justify-content: center;
-  padding-top: 6px;
-}
-.scroll-wheel {
-  width: 4px;
-  height: 8px;
-  background: var(--accent);
-  border-radius: 2px;
-  animation: scroll-wheel 1.4s ease-in-out infinite;
-}
-@keyframes scroll-wheel {
-  0%   { opacity:1; transform:translateY(0); }
-  100% { opacity:0; transform:translateY(14px); }
-}
-@keyframes bounce {
-  0%,100%{ transform:translateY(0); }
-  50%    { transform:translateY(-6px); }
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -159,15 +118,15 @@ body {
 }
 
 /* ════════════════════════════════════════════════════════════
-   SKILL CARD HOVER
+   SKILL CHIP HOVER
 ════════════════════════════════════════════════════════════ */
-.skill-card {
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+.skill-chip {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   border: 1px solid var(--border);
 }
-.skill-card:hover {
-  transform: translateY(-6px) scale(1.03);
-  box-shadow: 0 16px 40px rgba(59,130,246,0.15);
+.skill-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(59,130,246,0.12);
   border-color: rgba(59,130,246,0.35);
 }
 
@@ -256,9 +215,56 @@ body {
 .contact-link:hover { transform: translateY(-2px); color: var(--accent); }
 
 /* ════════════════════════════════════════════════════════════
+   BEYOND CODE MASONRY & TOUCH-AWARE CAPTION OVERLAY
+════════════════════════════════════════════════════════════ */
+.masonry-grid {
+  column-gap: 1rem;
+}
+@media (min-width: 640px) {
+  .masonry-grid {
+    column-gap: 1.25rem;
+  }
+}
+
+.gallery-card-overlay {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+/* Desktop with fine hover pointer: subtle reveal on hover/focus */
+@media (hover: hover) and (pointer: fine) {
+  .gallery-card-overlay {
+    opacity: 0;
+  }
+  .gallery-card:hover .gallery-card-overlay,
+  .gallery-card:focus-visible .gallery-card-overlay {
+    opacity: 1;
+  }
+  .gallery-card-caption {
+    transform: translateY(10px);
+    transition: transform 0.28s ease;
+  }
+  .gallery-card:hover .gallery-card-caption,
+  .gallery-card:focus-visible .gallery-card-caption {
+    transform: translateY(0);
+  }
+}
+
+/* Touch / mobile devices (no hover): ALWAYS display readable caption bar */
+@media (hover: none), (pointer: coarse) {
+  .gallery-card-overlay {
+    opacity: 1 !important;
+  }
+  .gallery-card-caption {
+    transform: translateY(0) !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
    RESPONSIVE TWEAKS (purely for non-tailwind uses)
 ════════════════════════════════════════════════════════════ */
 @media (max-width: 640px) {
-  .hero-blob { filter: blur(50px); }
-  .skill-card:hover { transform: none; } /* disable heavy hover on touch */
+  .hero-blob { filter: blur(45px); }
+  .skill-chip:hover { transform: none; }
 }
