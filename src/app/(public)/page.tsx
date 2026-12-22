@@ -25,7 +25,7 @@ export default async function HomePage() {
 
     return (
         <div className="relative min-h-screen bg-white text-slate-900 font-sans overflow-x-clip">
-            {/* Compact Light Hero (+ Subtle Left & Bottom White Feather over Bright Banner) */}
+            {/* Compact Light Hero (+ Targeted Left-to-Right Dark Scrim strictly behind Hero Text) */}
             <section
                 id="hero"
                 className="scroll-mt-20 relative overflow-hidden bg-white"
@@ -37,20 +37,20 @@ export default async function HomePage() {
                             backgroundImage: `url("${profile.heroBannerUrl}")`,
                         }}
                     >
-                        {/* Subtle left white feather for crisp dark typography */}
+                        {/* Targeted left-to-right dark gradient scrim strictly behind the hero text */}
                         <div
                             className="absolute inset-0"
                             style={{
                                 background:
-                                    "linear-gradient(90deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0) 70%)",
+                                    "linear-gradient(90deg, rgba(2, 6, 23, 0.88) 0%, rgba(2, 6, 23, 0.65) 35%, rgba(2, 6, 23, 0.25) 65%, rgba(255, 255, 255, 0) 100%)",
                             }}
                         />
-                        {/* Subtle bottom white feather dissolving seamlessly into #tech-stack */}
+                        {/* Clean bottom feather strictly on the background layer dissolving into #tech-stack */}
                         <div
-                            className="absolute inset-0"
+                            className="absolute inset-x-0 bottom-0 h-28"
                             style={{
                                 background:
-                                    "linear-gradient(to bottom, rgba(255,255,255,0) 55%, rgba(255,255,255,0.8) 85%, #ffffff 100%)",
+                                    "linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.65) 65%, #ffffff 100%)",
                             }}
                         />
                     </div>
@@ -77,14 +77,32 @@ export default async function HomePage() {
                                 <FadeIn delay={20}>
                                     <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
                                         {profile.availabilityBadge && (
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold ${
+                                                    profile.heroBannerUrl
+                                                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 lg:bg-emerald-950/70 lg:border-emerald-400/40 lg:text-emerald-200"
+                                                        : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                                }`}
+                                            >
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 lg:bg-emerald-400 animate-pulse" />
                                                 {profile.availabilityBadge}
                                             </span>
                                         )}
                                         {profile.location && (
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-slate-200 text-slate-600 text-[11px] font-semibold backdrop-blur-sm">
-                                                <MapPin className="w-3 h-3 text-blue-500" />
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
+                                                    profile.heroBannerUrl
+                                                        ? "bg-white border-slate-200 text-slate-600 lg:bg-slate-950/60 lg:border-white/25 lg:text-slate-100"
+                                                        : "bg-white/90 border-slate-200 text-slate-600"
+                                                }`}
+                                            >
+                                                <MapPin
+                                                    className={`w-3 h-3 ${
+                                                        profile.heroBannerUrl
+                                                            ? "text-blue-500 lg:text-sky-300"
+                                                            : "text-blue-500"
+                                                    }`}
+                                                />
                                                 {profile.location}
                                             </span>
                                         )}
@@ -93,16 +111,34 @@ export default async function HomePage() {
                             )}
 
                             <FadeIn delay={60}>
-                                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] text-slate-900">
+                                <h1
+                                    className={`text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] ${
+                                        profile.heroBannerUrl
+                                            ? "text-slate-900 lg:text-white lg:drop-shadow-[0_2px_10px_rgba(2,6,23,0.45)]"
+                                            : "text-slate-900"
+                                    }`}
+                                >
                                     Hi, I&apos;m{" "}
-                                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
+                                    <span
+                                        className={`text-transparent bg-clip-text bg-gradient-to-r ${
+                                            profile.heroBannerUrl
+                                                ? "from-blue-600 to-purple-600 lg:from-sky-300 lg:to-violet-300"
+                                                : "from-blue-600 to-purple-600"
+                                        }`}
+                                    >
                                         {profile.name}.
                                     </span>
                                 </h1>
                             </FadeIn>
 
                             <FadeIn delay={140}>
-                                <h2 className="text-base sm:text-2xl lg:text-3xl font-semibold min-h-7 sm:min-h-9 text-slate-700">
+                                <h2
+                                    className={`text-base sm:text-2xl lg:text-3xl font-semibold min-h-7 sm:min-h-9 ${
+                                        profile.heroBannerUrl
+                                            ? "text-slate-700 lg:text-slate-100"
+                                            : "text-slate-700"
+                                    }`}
+                                >
                                     <Typewriter
                                         strings={
                                             profile.typewriterStrings.length > 0
@@ -114,7 +150,13 @@ export default async function HomePage() {
                             </FadeIn>
 
                             <FadeIn delay={220}>
-                                <p className="text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 text-slate-600">
+                                <p
+                                    className={`text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 ${
+                                        profile.heroBannerUrl
+                                            ? "text-slate-600 lg:text-slate-200"
+                                            : "text-slate-600"
+                                    }`}
+                                >
                                     {profile.bio}
                                 </p>
                             </FadeIn>
@@ -123,7 +165,11 @@ export default async function HomePage() {
                                 <div className="flex flex-wrap gap-2 sm:gap-3 justify-center lg:justify-start">
                                     <Link
                                         href="/projects"
-                                        className="group relative inline-flex items-center justify-center px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-white bg-slate-900 rounded-full overflow-hidden transition-all hover:scale-[1.03] hover:shadow-[0_0_20px_rgba(37,99,235,0.3)]"
+                                        className={`group relative inline-flex items-center justify-center px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-white rounded-full overflow-hidden transition-all hover:scale-[1.03] shadow-md ${
+                                            profile.heroBannerUrl
+                                                ? "bg-slate-900 lg:bg-blue-600 lg:hover:bg-blue-500"
+                                                : "bg-slate-900 hover:shadow-[0_0_20px_rgba(37,99,235,0.3)]"
+                                        }`}
                                     >
                                         <span className="absolute inset-0 w-full h-full bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 opacity-0 group-hover:opacity-100 transition-opacity duration-500 ease-out" />
                                         <span className="relative flex items-center justify-center gap-1.5 whitespace-nowrap">
@@ -147,11 +193,19 @@ export default async function HomePage() {
                                     {profile.email && (
                                         <a
                                             href={`mailto:${profile.email}`}
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-200 rounded-full transition-all hover:bg-slate-50 hover:border-slate-300 shadow-sm"
+                                            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold border rounded-full transition-all shadow-sm ${
+                                                profile.heroBannerUrl
+                                                    ? "text-slate-700 bg-white border-slate-200 hover:bg-slate-50 lg:text-white lg:bg-slate-950/65 lg:border-white/30 lg:hover:bg-slate-900/85"
+                                                    : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+                                            }`}
                                         >
                                             Hire Me
                                             <svg
-                                                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600"
+                                                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+                                                    profile.heroBannerUrl
+                                                        ? "text-blue-600 lg:text-sky-300"
+                                                        : "text-blue-600"
+                                                }`}
                                                 fill="none"
                                                 stroke="currentColor"
                                                 viewBox="0 0 24 24"
@@ -171,7 +225,11 @@ export default async function HomePage() {
                                             href={profile.resumeUrl}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full hover:bg-blue-100 transition-all"
+                                            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold border rounded-full transition-all ${
+                                                profile.heroBannerUrl
+                                                    ? "text-blue-700 bg-blue-50 border-blue-200 hover:bg-blue-100 lg:text-sky-100 lg:bg-sky-950/70 lg:border-sky-300/40 lg:hover:bg-sky-900/80"
+                                                    : "text-blue-700 bg-blue-50 border-blue-200 hover:bg-blue-100"
+                                            }`}
                                         >
                                             <FileText className="w-3.5 h-3.5" />
                                             Resume
@@ -181,7 +239,11 @@ export default async function HomePage() {
                                     {profile.resourcesVisibility !== "hidden" && (
                                         <Link
                                             href="/resources"
-                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 transition-all"
+                                            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold border rounded-full transition-all ${
+                                                profile.heroBannerUrl
+                                                    ? "text-indigo-700 bg-indigo-50 border-indigo-200 hover:bg-indigo-100 lg:text-violet-100 lg:bg-violet-950/70 lg:border-violet-300/40 lg:hover:bg-violet-900/80"
+                                                    : "text-indigo-700 bg-indigo-50 border-indigo-200 hover:bg-indigo-100"
+                                            }`}
                                         >
                                             <BookOpen className="w-3.5 h-3.5" />
                                             Resources
@@ -196,7 +258,13 @@ export default async function HomePage() {
 
                                 {profile.socialLinks.length > 0 && (
                                     <div className="flex items-center justify-center lg:justify-start gap-2.5">
-                                        <span className="font-bold text-[11px] uppercase tracking-wider hidden sm:block text-slate-500">
+                                        <span
+                                            className={`font-bold text-[11px] uppercase tracking-wider hidden sm:block ${
+                                                profile.heroBannerUrl
+                                                    ? "text-slate-500 lg:text-slate-200"
+                                                    : "text-slate-500"
+                                            }`}
+                                        >
                                             Connect:
                                         </span>
                                         <div className="flex items-center gap-2">
@@ -208,7 +276,11 @@ export default async function HomePage() {
                                                     rel={link.url.startsWith("mailto:") ? undefined : "noopener noreferrer"}
                                                     title={link.label}
                                                     aria-label={link.label}
-                                                    className="p-2 border border-slate-200 rounded-full text-slate-600 bg-white/90 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition shadow-sm"
+                                                    className={`p-2 border rounded-full transition shadow-sm ${
+                                                        profile.heroBannerUrl
+                                                            ? "border-slate-200 text-slate-600 bg-white hover:text-blue-600 hover:border-blue-300 lg:border-white/25 lg:bg-slate-950/60 lg:text-white lg:hover:bg-slate-900/85 lg:hover:border-white/45"
+                                                            : "border-slate-200 text-slate-600 bg-white/90 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50"
+                                                    }`}
                                                 >
                                                     <SocialIcon platform={link.platform} />
                                                 </a>
