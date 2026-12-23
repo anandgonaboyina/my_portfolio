@@ -257,6 +257,7 @@ export const resourcePayloadSchema = z.object({
     previewPublicId: z.string().trim().default(""),
     previewExcerpt: z.string().trim().max(1500).default(""),
     purchaseCount: z.number().int().min(0).default(0),
+    pinned: z.boolean().default(false),
     published: z.boolean().default(false),
     order: z.number().int().default(0),
 });
@@ -284,6 +285,7 @@ export const resourceImportSchema = z.object({
     contentMarkdown: z.string().default(""),
     previewExcerpt: z.string().trim().max(1500).default(""),
     purchaseCount: z.number().int().min(0).optional(),
+    pinned: z.boolean().default(false),
     published: z.boolean().default(false),
     order: z.number().int().default(0),
 });

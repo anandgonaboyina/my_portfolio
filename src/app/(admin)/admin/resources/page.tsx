@@ -15,6 +15,7 @@ import {
     Loader2,
     Lock,
     Pencil,
+    Pin,
     Plus,
     Save,
     Trash2,
@@ -70,6 +71,7 @@ type ResourceForm = {
     previewPublicId: string;
     previewExcerpt: string;
     purchaseCount: number;
+    pinned: boolean;
     published: boolean;
     order: number;
 };
@@ -96,6 +98,7 @@ const EMPTY_FORM: ResourceForm = {
     previewPublicId: "",
     previewExcerpt: "",
     purchaseCount: 0,
+    pinned: false,
     published: false,
     order: 0,
 };
@@ -315,6 +318,7 @@ export default function AdminResourcesPage() {
             previewPublicId: item.previewPublicId || "",
             previewExcerpt: item.previewExcerpt || "",
             purchaseCount: item.purchaseCount ?? 0,
+            pinned: Boolean(item.pinned),
             published: Boolean(item.published),
             order: item.order ?? 0,
         });
@@ -408,6 +412,7 @@ export default function AdminResourcesPage() {
                 previewPublicId: form.previewPublicId,
                 previewExcerpt: form.previewExcerpt.trim(),
                 purchaseCount: Math.max(0, Number(form.purchaseCount) || 0),
+                pinned: form.pinned,
                 published: form.published,
                 order: Number(form.order) || 0,
             };
@@ -449,6 +454,21 @@ export default function AdminResourcesPage() {
             toast.error(err instanceof Error ? err.message : "Save failed.");
         } finally {
             setSavingPayments(false);
+        }
+    };
+
+    const handleTogglePinned = async (item: ResourceItemDTO) => {
+        try {
+            const res = await fetch(`/api/resources/${item.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pinned: !item.pinned }),
+            });
+            if (!res.ok) throw new Error("Failed to toggle pin.");
+            toast.success(!item.pinned ? "Pinned to highlights!" : "Removed from highlights.");
+            await refreshData();
+        } catch {
+            toast.error("Could not update pinned status.");
         }
     };
 
@@ -743,6 +763,7 @@ export default function AdminResourcesPage() {
                             onEditItem={handleEdit}
                             onDeleteItem={(item) => setDeleteTarget(item)}
                             onTogglePublished={(item) => void handleTogglePublished(item)}
+                            onTogglePinned={(item) => void handleTogglePinned(item)}
                             onMoveItem={handleMoveSingleItem}
                             onRenameFolder={handleRenameOrMoveFolder}
                             onRequestDeleteFolder={(path, count) =>
@@ -935,6 +956,18 @@ export default function AdminResourcesPage() {
                                 />
                             </div>
                             <div className="flex flex-wrap items-center gap-4 pt-4">
+                                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.pinned}
+                                        onChange={(e) =>
+                                            setForm({ ...form, pinned: e.target.checked })
+                                        }
+                                        className="w-4 h-4 accent-amber-500"
+                                    />
+                                    <Pin className="w-3.5 h-3.5 text-amber-500" />
+                                    Pinned Highlight
+                                </label>
                                 <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                                     <input
                                         type="checkbox"

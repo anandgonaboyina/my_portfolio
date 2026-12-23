@@ -178,11 +178,17 @@ export interface ResourceItemDTO {
     previewPublicId: string;
     previewExcerpt: string;
     purchaseCount: number;
+    pinned: boolean;
     published: boolean;
     order: number;
     unlocked?: boolean;
     createdAt?: string;
     updatedAt?: string;
+}
+
+export interface ResourceHighlightsDTO {
+    pinned: ResourceItemDTO[];
+    recent: ResourceItemDTO[];
 }
 
 export interface FolderCountDTO {

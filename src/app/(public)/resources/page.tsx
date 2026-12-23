@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import {
     getResourceFolderCounts,
+    getResourceHighlights,
     getResourcesPage,
     getSiteProfile,
     getUserUnlockedResourceIds,
@@ -32,9 +33,10 @@ export default async function ResourcesPage({
         ? await getUserUnlockedResourceIds(user.id, userEmail)
         : new Set<string>();
 
-    // Lightweight initial load: folder counts via aggregation + only first page (12 items, no markdown/media bodies)
-    const [folderSummary, initialPageData] = await Promise.all([
+    // Lightweight initial load: highlights + folder counts + first page (12 items, no markdown/media bodies)
+    const [folderSummary, highlights, initialPageData] = await Promise.all([
         getResourceFolderCounts({ includeDrafts: false }),
+        getResourceHighlights({ unlockedIds, isAdmin }),
         getResourcesPage({
             folder: initialFolder,
             access: initialTab === "library" ? "library" : "all",
@@ -61,6 +63,7 @@ export default async function ResourcesPage({
                 <Suspense fallback={<div className="text-center py-12 text-sm text-gray-400">Loading resources...</div>}>
                     <ResourcesHub
                         initialPage={initialPageData}
+                        highlights={highlights}
                         folderCounts={folderSummary.folders}
                         totalCount={folderSummary.total}
                         initialFolder={initialFolder}

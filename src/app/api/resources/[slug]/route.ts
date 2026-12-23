@@ -85,6 +85,7 @@ async function handleUpdate(
             previewPublicId: raw.previewPublicId ?? existing.previewPublicId,
             previewExcerpt: raw.previewExcerpt ?? existing.previewExcerpt ?? "",
             purchaseCount: raw.purchaseCount ?? existing.purchaseCount ?? 0,
+            pinned: raw.pinned ?? existing.pinned ?? false,
             published: raw.published ?? existing.published,
             order: raw.order ?? existing.order,
         };
@@ -124,6 +125,7 @@ async function handleUpdate(
         existing.previewPublicId = newPreviewId;
         existing.previewExcerpt = data.previewExcerpt;
         existing.purchaseCount = data.purchaseCount;
+        existing.pinned = data.pinned;
         existing.published = data.published;
         existing.order = data.order;
         await existing.save();

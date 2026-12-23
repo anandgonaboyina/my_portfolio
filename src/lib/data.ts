@@ -22,6 +22,7 @@ import {
     type ProjectDTO,
     type PurchaseDTO,
     type ResourceAccess,
+    type ResourceHighlightsDTO,
     type ResourceItemDTO,
     type ResourceType,
     type ResourcesPageDTO,
@@ -199,6 +200,7 @@ export function serializeResource(
         previewPublicId: String(doc.previewPublicId || ""),
         previewExcerpt: String(doc.previewExcerpt || ""),
         purchaseCount: Number(doc.purchaseCount ?? 0),
+        pinned: Boolean(doc.pinned),
         published: Boolean(doc.published),
         order: Number(doc.order ?? 0),
         unlocked: options?.unlocked,
@@ -344,6 +346,52 @@ export async function getUserUnlockedResourceIds(
     } catch (err) {
         console.error("[data] getUserUnlockedResourceIds failed:", err);
         return new Set();
+    }
+}
+
+export async function getResourceHighlights(options?: {
+    unlockedIds?: Set<string>;
+    isAdmin?: boolean;
+}): Promise<ResourceHighlightsDTO> {
+    if (!isMongoConfigured()) return { pinned: [], recent: [] };
+    try {
+        await connectDB();
+        const projection =
+            "title slug summary type category folderPath access priceINR previewUrl purchaseCount pinned published order createdAt";
+
+        const [pinnedDocs, recentDocs] = await Promise.all([
+            ResourceItem.find({ published: true, pinned: true })
+                .select(projection)
+                .sort({ order: 1, createdAt: -1 })
+                .limit(6)
+                .lean(),
+            ResourceItem.find({ published: true })
+                .select(projection)
+                .sort({ createdAt: -1 })
+                .limit(8)
+                .lean(),
+        ]);
+
+        const mapCard = (d: Record<string, unknown>) => {
+            const id = String(d._id);
+            const unlocked =
+                Boolean(options?.isAdmin) ||
+                d.access === "free" ||
+                Boolean(options?.unlockedIds?.has(id));
+            return serializeResource(d, {
+                redactPaid: !options?.isAdmin,
+                unlocked,
+                compact: true,
+            });
+        };
+
+        return {
+            pinned: pinnedDocs.map((d) => mapCard(d as unknown as Record<string, unknown>)),
+            recent: recentDocs.map((d) => mapCard(d as unknown as Record<string, unknown>)),
+        };
+    } catch (err) {
+        console.error("[data] getResourceHighlights failed:", err);
+        return { pinned: [], recent: [] };
     }
 }
 
