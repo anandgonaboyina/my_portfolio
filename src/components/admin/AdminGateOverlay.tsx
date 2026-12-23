@@ -77,7 +77,7 @@ export default function AdminGateOverlay({
             {/* Real Command Center Overview UI preview (purely static, zero email, zero DB/API calls) */}
             <div
                 aria-hidden="true"
-                className="min-h-screen flex flex-col lg:flex-row blur-[2.5px] select-none pointer-events-none"
+                className="min-h-screen flex flex-col lg:flex-row blur-[0px] select-none pointer-events-none"
             >
                 {/* Mobile Top Bar */}
                 <div className="lg:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
@@ -237,7 +237,7 @@ export default function AdminGateOverlay({
             </div>
 
             {/* Light Translucent Backdrop + Crisp Compact Sign-In Modal */}
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/15 backdrop-blur-[1.5px] p-4">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/15 backdrop-blur-[0.75px] p-4">
                 <div className="w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200/80 p-5 sm:p-6 text-center space-y-4">
                     <div
                         className={`w-11 h-11 rounded-xl mx-auto flex items-center justify-center border ${
@@ -262,7 +262,7 @@ export default function AdminGateOverlay({
                                 ? missingEnv
                                     ? "Admin authorization env vars are not configured yet."
                                     : `Signed in as ${userEmail || "unauthorized account"}. Owner access required.`
-                                : "Sign in with the authorized owner account to manage content."}
+                                : "Owner sign-in required to edit content. Feel free to explore the portfolio!"}
                         </p>
                     </div>
 
