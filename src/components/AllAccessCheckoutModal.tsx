@@ -15,8 +15,10 @@ import {
     Mail,
     MessageSquare,
     Smartphone,
+    Tag,
     X,
 } from "lucide-react";
+import { formatPlanDuration, getEffectivePlanPrice } from "@/lib/pricing";
 import type { AccessPlanDTO, PaymentSettingsDTO, PaymentsMode } from "@/lib/types";
 
 interface PaymentSettingsResponse extends PaymentSettingsDTO {
@@ -51,6 +53,7 @@ export default function AllAccessCheckoutModal({
     onCompleted?: () => void;
 }) {
     const [settings, setSettings] = useState<PaymentSettingsResponse | null>(null);
+    const [renderNow, setRenderNow] = useState<number>(0);
     const [loading, setLoading] = useState(true);
     const [utrRef, setUtrRef] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -64,7 +67,10 @@ export default function AllAccessCheckoutModal({
         fetch("/api/payment-settings", { cache: "no-store" })
             .then((r) => (r.ok ? r.json() : null))
             .then((data) => {
-                if (active && data) setSettings(data);
+                if (active && data) {
+                    setRenderNow(Date.now());
+                    setSettings(data);
+                }
             })
             .catch(() => {})
             .finally(() => {
@@ -83,24 +89,22 @@ export default function AllAccessCheckoutModal({
         };
     }, [onClose]);
 
-    const durationLabel =
-        plan.durationDays === null
-            ? "Lifetime Access"
-            : `${plan.durationDays} days (~${Math.round(plan.durationDays / 30)} mo)`;
+    const effective = getEffectivePlanPrice(plan, renderNow || 0);
+    const durationLabel = formatPlanDuration(plan);
 
     const upiUri = settings
         ? `upi://pay?pa=${encodeURIComponent(settings.upiId)}&pn=${encodeURIComponent(
               settings.payeeName
-          )}&am=${plan.priceINR}&cu=INR&tn=${encodeURIComponent(`all-access-${plan.id}`)}`
+          )}&am=${effective.priceINR}&cu=INR&tn=${encodeURIComponent(`all-access-${plan.id}`)}`
         : "";
 
-    const emailSubject = `All-Access Pass Payment Proof: ${plan.name} - ₹${plan.priceINR}`;
+    const emailSubject = `All-Access Pass Payment Proof: ${plan.name} - ₹${effective.priceINR}`;
     const emailBody = [
         `Hi ${settings?.payeeName || "Anand"},`,
         "",
         `I have paid for the All-Access Pass:`,
         `- Plan: ${plan.name} (${durationLabel})`,
-        `- Amount Paid: ₹${plan.priceINR}`,
+        `- Amount Paid: ₹${effective.priceINR}`,
         `- My Account Email: ${userEmail || "<your-google-email>"}`,
         `- UPI Transaction / UTR ID: ${utrRef.trim() || "<attach screenshot / paste UTR>"}`,
         "",
@@ -110,7 +114,7 @@ export default function AllAccessCheckoutModal({
     ].join("\n");
 
     const linkedInMessage = [
-        `Hi Anand! I just paid ₹${plan.priceINR} via UPI for the "${plan.name}" All-Access Pass (${durationLabel}).`,
+        `Hi Anand! I just paid ₹${effective.priceINR} via UPI for the "${plan.name}" All-Access Pass (${durationLabel}).`,
         `Account email: ${userEmail || "<your-email>"}.`,
         utrRef.trim() ? `UTR/Ref: ${utrRef.trim()}.` : "Emailing payment proof too.",
         "Please verify and activate my pass when you get a moment!",
@@ -231,13 +235,26 @@ export default function AllAccessCheckoutModal({
             >
                 <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                        <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-indigo-100">
+                        <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-100">
                             <Crown className="w-3.5 h-3.5 text-amber-300" /> All-Access Pass
+                            {effective.isOfferActive && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-extrabold inline-flex items-center gap-0.5">
+                                    <Tag className="w-2.5 h-2.5" /> {effective.offerLabel}
+                                </span>
+                            )}
                         </div>
-                        <h3 className="font-extrabold text-base sm:text-lg truncate">
-                            {plan.name} — ₹{plan.priceINR}
+                        <h3 className="font-extrabold text-base sm:text-lg truncate flex items-center gap-2">
+                            <span>{plan.name} — ₹{effective.priceINR}</span>
+                            {effective.isOfferActive && (
+                                <span className="text-xs line-through text-indigo-200 font-semibold">
+                                    ₹{effective.regularPriceINR}
+                                </span>
+                            )}
                         </h3>
-                        <p className="text-[11px] text-indigo-100">{durationLabel}</p>
+                        <p className="text-[11px] text-indigo-100">
+                            {durationLabel}
+                            {effective.endsInLabel ? ` · ${effective.endsInLabel}` : ""}
+                        </p>
                     </div>
                     <button
                         type="button"
@@ -297,7 +314,7 @@ export default function AllAccessCheckoutModal({
                                     className="w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 inline-flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                     {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                                    Pay ₹{plan.priceINR} Securely
+                                    Pay ₹{effective.priceINR} Securely
                                 </button>
                             )}
                         </div>
@@ -307,8 +324,15 @@ export default function AllAccessCheckoutModal({
                                 <div className="p-2.5 bg-white rounded-xl border border-slate-200">
                                     <QRCodeSVG value={upiUri} size={156} level="M" />
                                 </div>
-                                <div className="text-xl font-extrabold text-slate-900">
-                                    ₹{plan.priceINR}
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-xl font-extrabold text-slate-900">
+                                        ₹{effective.priceINR}
+                                    </span>
+                                    {effective.isOfferActive && (
+                                        <span className="text-xs line-through text-slate-400">
+                                            ₹{effective.regularPriceINR}
+                                        </span>
+                                    )}
                                 </div>
                                 <button
                                     type="button"

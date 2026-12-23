@@ -1,5 +1,9 @@
 import mongoose, { Schema, Model } from "mongoose";
-import type { AccessPlanDTO, PaymentSettingsDTO } from "@/lib/types";
+import {
+    PLAN_DURATION_UNITS,
+    type AccessPlanDTO,
+    type PaymentSettingsDTO,
+} from "@/lib/types";
 
 export interface IPaymentSettings {
     key: string;
@@ -13,32 +17,7 @@ export interface IPaymentSettings {
     updatedAt?: Date;
 }
 
-export const DEFAULT_ALL_ACCESS_PLANS: AccessPlanDTO[] = [
-    {
-        id: "6-month-pass",
-        name: "6-Month Pass",
-        description: "Unlock all current & new paid notes, PDFs, scripts, and courses for 6 months.",
-        priceINR: 499,
-        durationDays: 180,
-        active: true,
-    },
-    {
-        id: "1-year-pass",
-        name: "1-Year Pass",
-        description: "Full access to every paid resource for a complete academic year.",
-        priceINR: 799,
-        durationDays: 365,
-        active: true,
-    },
-    {
-        id: "lifetime-pass",
-        name: "Lifetime Pass",
-        description: "Pay once and keep permanent access to all paid resources & future drops.",
-        priceINR: 1499,
-        durationDays: null,
-        active: true,
-    },
-];
+export const DEFAULT_ALL_ACCESS_PLANS: AccessPlanDTO[] = [];
 
 export const DEFAULT_PAYMENT_SETTINGS: PaymentSettingsDTO = {
     key: "primary",
@@ -50,7 +29,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettingsDTO = {
     linkedinUrl: "https://www.linkedin.com/in/anand-kumar-gonaboyina-b63946378/",
     paymentInstructions:
         "Pay via any UPI app using the QR code or button below, take a screenshot of the successful transaction, and email it to me with your account email and the resource name. Payments are mostly reviewed within 2 days. If it's urgent or missed, message me on LinkedIn for faster verification (within 24 hrs).",
-    allAccessPlans: DEFAULT_ALL_ACCESS_PLANS,
+    allAccessPlans: [],
 };
 
 const AccessPlanSchema = new Schema<AccessPlanDTO>(
@@ -58,9 +37,20 @@ const AccessPlanSchema = new Schema<AccessPlanDTO>(
         id: { type: String, required: true, trim: true },
         name: { type: String, required: true, trim: true },
         description: { type: String, default: "", trim: true },
-        priceINR: { type: Number, required: true, min: 0 },
+        durationValue: { type: Number, default: null },
+        durationUnit: {
+            type: String,
+            enum: PLAN_DURATION_UNITS,
+            default: "months",
+        },
         durationDays: { type: Number, default: null },
+        priceINR: { type: Number, required: true, min: 0 },
+        specialPriceINR: { type: Number, default: null },
+        specialPriceLabel: { type: String, default: "", trim: true },
+        specialPriceExpiresAt: { type: String, default: null },
+        highlighted: { type: Boolean, default: false },
         active: { type: Boolean, default: true },
+        order: { type: Number, default: 0 },
     },
     { _id: false }
 );
@@ -75,7 +65,7 @@ const PaymentSettingsSchema = new Schema<IPaymentSettings>(
         paymentInstructions: { type: String, default: "", trim: true },
         allAccessPlans: {
             type: [AccessPlanSchema],
-            default: () => DEFAULT_ALL_ACCESS_PLANS,
+            default: () => [],
         },
     },
     { timestamps: true }
@@ -83,7 +73,8 @@ const PaymentSettingsSchema = new Schema<IPaymentSettings>(
 
 if (
     mongoose.models.PaymentSettings &&
-    !mongoose.models.PaymentSettings.schema.path("allAccessPlans")
+    (!mongoose.models.PaymentSettings.schema.path("allAccessPlans") ||
+        !(mongoose.models.PaymentSettings.schema.path("allAccessPlans") as { schema?: { path?: (p: string) => unknown } }).schema?.path?.("durationUnit"))
 ) {
     delete mongoose.models.PaymentSettings;
 }

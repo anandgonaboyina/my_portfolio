@@ -4,6 +4,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail } from "@/lib/auth";
 import { getPaymentSettings } from "@/lib/data";
+import { computePlanDurationDays, getEffectivePlanPrice } from "@/lib/pricing";
 import {
     fulfillRazorpayPurchase,
     getPaymentsMode,
@@ -67,12 +68,12 @@ export async function POST(req: Request) {
                 scope: "all_access",
                 planId: plan.id,
                 planName: plan.name,
-                durationDays: plan.durationDays,
+                durationDays: computePlanDurationDays(plan),
                 clerkUserId: user.id,
                 userEmail: email,
                 razorpayOrderId: parsed.data.razorpay_order_id,
                 razorpayPaymentId: parsed.data.razorpay_payment_id,
-                amountINR: plan.priceINR,
+                amountINR: getEffectivePlanPrice(plan).priceINR,
             });
 
             return NextResponse.json({

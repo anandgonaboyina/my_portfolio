@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
 import { PURCHASE_STATUSES } from "@/lib/types";
 import { getPaymentSettings, serializePurchase } from "@/lib/data";
+import { computePlanDurationDays } from "@/lib/pricing";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
@@ -61,10 +62,9 @@ export async function PATCH(
         ) {
             const settings = await getPaymentSettings();
             const matchedPlan = settings.allAccessPlans.find((p) => p.id === existing.planId);
-            if (matchedPlan && matchedPlan.durationDays && matchedPlan.durationDays > 0) {
-                existing.expiresAt = new Date(
-                    Date.now() + matchedPlan.durationDays * 86400000
-                );
+            const durDays = matchedPlan ? computePlanDurationDays(matchedPlan) : null;
+            if (durDays && durDays > 0) {
+                existing.expiresAt = new Date(Date.now() + durDays * 86400000);
             }
         }
 

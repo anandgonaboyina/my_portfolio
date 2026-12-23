@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import type { SiteProfileDTO } from "@/lib/types";
-import { SocialIcon } from "./SocialIcons";
+import GroupedSocialLinks from "./GroupedSocialLinks";
 
 export default function PublicFooter({ profile }: { profile: SiteProfileDTO }) {
     const year = new Date().getFullYear();
@@ -25,21 +25,11 @@ export default function PublicFooter({ profile }: { profile: SiteProfileDTO }) {
                 </div>
 
                 {profile.socialLinks.length > 0 && (
-                    <div className="flex items-center gap-2">
-                        {profile.socialLinks.map((link) => (
-                            <a
-                                key={`${link.platform}-${link.url}`}
-                                href={link.url}
-                                target={link.url.startsWith("mailto:") ? undefined : "_blank"}
-                                rel={link.url.startsWith("mailto:") ? undefined : "noopener noreferrer"}
-                                title={link.label}
-                                aria-label={link.label}
-                                className="p-2 rounded-full border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition"
-                            >
-                                <SocialIcon platform={link.platform} />
-                            </a>
-                        ))}
-                    </div>
+                    <GroupedSocialLinks
+                        links={profile.socialLinks}
+                        menuAlign="right"
+                        buttonClassName="p-2 rounded-full border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition inline-flex items-center justify-center"
+                    />
                 )}
             </div>
         </footer>

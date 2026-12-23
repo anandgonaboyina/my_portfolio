@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+    ArrowDown,
+    ArrowUp,
     BookOpen,
     Clock,
     ExternalLink,
@@ -29,11 +31,13 @@ import {
     RotateCcw,
 } from "lucide-react";
 import {
+    PLAN_DURATION_UNITS,
     RESOURCE_TYPES,
     type AccessPlanDTO,
     type CloudinaryDeliveryType,
     type CloudinaryResourceType,
     type PaymentSettingsDTO,
+    type PlanDurationUnit,
     type PurchaseDTO,
     type PurchaseScope,
     type ResourceAccess,
@@ -42,6 +46,7 @@ import {
     type ResourcesVisibility,
 } from "@/lib/types";
 import { resourceImportSchema, SCHEMA_TEMPLATES, slugify } from "@/lib/validation";
+import { computePlanDurationDays, getEffectivePlanPrice } from "@/lib/pricing";
 import {
     safeJsonParse as safeJson,
     uploadFileDirectToCloudinary as uploadDirectToCloudinary,
@@ -600,12 +605,33 @@ export default function AdminResourcesPage() {
                     id: `plan-${Date.now().toString(36)}`,
                     name: "New Pass",
                     description: "Full access to all paid resources.",
-                    priceINR: 499,
-                    durationDays: 180,
+                    durationValue: 1,
+                    durationUnit: "months",
+                    durationDays: 30,
+                    priceINR: 299,
+                    specialPriceINR: null,
+                    specialPriceLabel: "",
+                    specialPriceExpiresAt: null,
+                    highlighted: false,
                     active: true,
+                    order: (prev.allAccessPlans || []).length,
                 },
             ],
         }));
+    };
+
+    const moveAccessPlan = (idx: number, direction: -1 | 1) => {
+        setPaymentSettings((prev) => {
+            const list = [...(prev.allAccessPlans || [])];
+            const target = idx + direction;
+            if (target < 0 || target >= list.length) return prev;
+            const [moved] = list.splice(idx, 1);
+            list.splice(target, 0, moved);
+            return {
+                ...prev,
+                allAccessPlans: list.map((p, i) => ({ ...p, order: i })),
+            };
+        });
     };
 
     const removeAccessPlan = (idx: number) => {
@@ -793,7 +819,7 @@ export default function AdminResourcesPage() {
                     }`}
                 >
                     <Wrench className="w-3.5 h-3.5" />
-                    Toolbox (Public)
+                    Toolkit (Public)
                 </button>
                 <button
                     type="button"
@@ -1336,13 +1362,14 @@ export default function AdminResourcesPage() {
                                         if (next === "all_access") {
                                             const firstPlan = paymentSettings.allAccessPlans?.[0];
                                             if (firstPlan) {
+                                                const days = computePlanDurationDays(firstPlan);
                                                 setGrantPlanId(firstPlan.id);
                                                 setGrantDurationDays(
-                                                    firstPlan.durationDays === null
-                                                        ? ""
-                                                        : String(firstPlan.durationDays)
+                                                    days === null ? "" : String(days)
                                                 );
-                                                setGrantAmount(firstPlan.priceINR);
+                                                setGrantAmount(
+                                                    getEffectivePlanPrice(firstPlan).priceINR
+                                                );
                                             }
                                         }
                                     }}
@@ -1653,50 +1680,219 @@ export default function AdminResourcesPage() {
                             </button>
                         </div>
 
-                        <div className="space-y-2.5">
-                            {(paymentSettings.allAccessPlans || []).map((plan, idx) => (
-                                <div
-                                    key={plan.id}
-                                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2"
-                                >
-                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                                        <input
-                                            type="text"
-                                            value={plan.name}
-                                            onChange={(e) =>
-                                                updatePlanField(idx, { name: e.target.value })
-                                            }
-                                            placeholder="Plan name"
-                                            className="p-2 border border-slate-300 rounded-lg text-xs font-bold bg-white"
-                                        />
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            value={plan.priceINR}
-                                            onChange={(e) =>
-                                                updatePlanField(idx, {
-                                                    priceINR: Number(e.target.value) || 0,
-                                                })
-                                            }
-                                            placeholder="Price ₹"
-                                            className="p-2 border border-slate-300 rounded-lg text-xs bg-white"
-                                        />
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            value={plan.durationDays ?? ""}
-                                            onChange={(e) =>
-                                                updatePlanField(idx, {
-                                                    durationDays:
+                        <div className="space-y-3">
+                            {(paymentSettings.allAccessPlans || []).map((plan, idx) => {
+                                const eff = getEffectivePlanPrice(plan);
+                                const localExpValue = plan.specialPriceExpiresAt
+                                    ? plan.specialPriceExpiresAt.slice(0, 16)
+                                    : "";
+
+                                return (
+                                    <div
+                                        key={plan.id}
+                                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5"
+                                    >
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-xs font-extrabold text-slate-800">
+                                                    Plan #{idx + 1}
+                                                </span>
+                                                <span
+                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                        eff.isOfferActive
+                                                            ? "bg-emerald-100 text-emerald-700"
+                                                            : eff.isOfferExpired
+                                                            ? "bg-rose-100 text-rose-700"
+                                                            : "bg-slate-200 text-slate-700"
+                                                    }`}
+                                                >
+                                                    {eff.isOfferActive
+                                                        ? "Offer Active"
+                                                        : eff.isOfferExpired
+                                                        ? "Expired"
+                                                        : "Regular Price"}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    disabled={idx === 0}
+                                                    onClick={() => moveAccessPlan(idx, -1)}
+                                                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-30 cursor-pointer"
+                                                    title="Move up"
+                                                >
+                                                    <ArrowUp className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        idx ===
+                                                        (paymentSettings.allAccessPlans || []).length - 1
+                                                    }
+                                                    onClick={() => moveAccessPlan(idx, 1)}
+                                                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-30 cursor-pointer"
+                                                    title="Move down"
+                                                >
+                                                    <ArrowDown className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeAccessPlan(idx)}
+                                                    className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                                    title="Remove plan"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                            <input
+                                                type="text"
+                                                value={plan.name}
+                                                onChange={(e) =>
+                                                    updatePlanField(idx, { name: e.target.value })
+                                                }
+                                                placeholder="Plan name (e.g. 1-Year Pass)"
+                                                className="sm:col-span-2 p-2 border border-slate-300 rounded-lg text-xs font-bold bg-white"
+                                            />
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                disabled={plan.durationUnit === "lifetime"}
+                                                value={
+                                                    plan.durationUnit === "lifetime"
+                                                        ? ""
+                                                        : plan.durationValue ?? ""
+                                                }
+                                                onChange={(e) => {
+                                                    const val =
                                                         e.target.value === ""
                                                             ? null
-                                                            : Number(e.target.value) || null,
-                                                })
+                                                            : Number(e.target.value) || 1;
+                                                    updatePlanField(idx, {
+                                                        durationValue: val,
+                                                        durationDays: computePlanDurationDays({
+                                                            durationValue: val,
+                                                            durationUnit: plan.durationUnit,
+                                                        }),
+                                                    });
+                                                }}
+                                                placeholder="Duration"
+                                                className="p-2 border border-slate-300 rounded-lg text-xs bg-white disabled:bg-slate-100"
+                                            />
+                                            <select
+                                                value={plan.durationUnit}
+                                                onChange={(e) => {
+                                                    const unit = e.target.value as PlanDurationUnit;
+                                                    const val =
+                                                        unit === "lifetime"
+                                                            ? null
+                                                            : plan.durationValue || 1;
+                                                    updatePlanField(idx, {
+                                                        durationUnit: unit,
+                                                        durationValue: val,
+                                                        durationDays: computePlanDurationDays({
+                                                            durationValue: val,
+                                                            durationUnit: unit,
+                                                        }),
+                                                    });
+                                                }}
+                                                className="p-2 border border-slate-300 rounded-lg text-xs bg-white font-semibold"
+                                            >
+                                                {PLAN_DURATION_UNITS.map((u) => (
+                                                    <option key={u} value={u}>
+                                                        {u}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                                                    Regular ₹
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={plan.priceINR}
+                                                    onChange={(e) =>
+                                                        updatePlanField(idx, {
+                                                            priceINR: Number(e.target.value) || 0,
+                                                        })
+                                                    }
+                                                    className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                                                    Special Offer ₹
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={plan.specialPriceINR ?? ""}
+                                                    onChange={(e) =>
+                                                        updatePlanField(idx, {
+                                                            specialPriceINR:
+                                                                e.target.value === ""
+                                                                    ? null
+                                                                    : Number(e.target.value),
+                                                        })
+                                                    }
+                                                    placeholder="Optional"
+                                                    className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                                                    Promo Label
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={plan.specialPriceLabel || ""}
+                                                    onChange={(e) =>
+                                                        updatePlanField(idx, {
+                                                            specialPriceLabel: e.target.value,
+                                                        })
+                                                    }
+                                                    placeholder="Launch Offer"
+                                                    className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                                                    Offer Ends
+                                                </label>
+                                                <input
+                                                    type="datetime-local"
+                                                    value={localExpValue}
+                                                    onChange={(e) =>
+                                                        updatePlanField(idx, {
+                                                            specialPriceExpiresAt: e.target.value
+                                                                ? new Date(
+                                                                      e.target.value
+                                                                  ).toISOString()
+                                                                : null,
+                                                        })
+                                                    }
+                                                    className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <input
+                                            type="text"
+                                            value={plan.description}
+                                            onChange={(e) =>
+                                                updatePlanField(idx, { description: e.target.value })
                                             }
-                                            placeholder="Days (blank=Lifetime)"
-                                            className="p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                            placeholder="Short plan description..."
+                                            className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
                                         />
-                                        <div className="flex items-center justify-between gap-2">
+
+                                        <div className="flex flex-wrap items-center gap-4 pt-1">
                                             <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
                                                 <input
                                                     type="checkbox"
@@ -1710,27 +1906,23 @@ export default function AdminResourcesPage() {
                                                 />
                                                 Active
                                             </label>
-                                            <button
-                                                type="button"
-                                                onClick={() => removeAccessPlan(idx)}
-                                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                                                title="Remove plan"
-                                            >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                            </button>
+                                            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(plan.highlighted)}
+                                                    onChange={(e) =>
+                                                        updatePlanField(idx, {
+                                                            highlighted: e.target.checked,
+                                                        })
+                                                    }
+                                                    className="w-4 h-4 accent-indigo-600"
+                                                />
+                                                Highlight as &ldquo;Best Value&rdquo;
+                                            </label>
                                         </div>
                                     </div>
-                                    <input
-                                        type="text"
-                                        value={plan.description}
-                                        onChange={(e) =>
-                                            updatePlanField(idx, { description: e.target.value })
-                                        }
-                                        placeholder="Short plan description..."
-                                        className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
-                                    />
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 

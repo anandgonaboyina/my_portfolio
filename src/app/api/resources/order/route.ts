@@ -5,6 +5,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail } from "@/lib/auth";
 import { getPaymentSettings } from "@/lib/data";
+import { computePlanDurationDays, getEffectivePlanPrice } from "@/lib/pricing";
 import {
     createRazorpayOrder,
     getPaymentsMode,
@@ -57,20 +58,27 @@ export async function POST(req: Request) {
             const plan = settings.allAccessPlans.find(
                 (p) => p.id === parsed.data.planId && p.active
             );
-            if (!plan || plan.priceINR <= 0) {
+            if (!plan) {
                 return NextResponse.json(
                     { error: "Selected All-Access plan is unavailable." },
                     { status: 404 }
                 );
             }
+            const effective = getEffectivePlanPrice(plan);
+            if (effective.priceINR <= 0) {
+                return NextResponse.json(
+                    { error: "Selected All-Access plan is unavailable." },
+                    { status: 400 }
+                );
+            }
 
             const order = await createRazorpayOrder({
-                amountINR: plan.priceINR,
+                amountINR: effective.priceINR,
                 receipt: `all_${plan.id.slice(0, 12)}_${Date.now().toString(36)}`,
                 scope: "all_access",
                 planId: plan.id,
                 planName: plan.name,
-                durationDays: plan.durationDays,
+                durationDays: computePlanDurationDays(plan),
                 userId: user.id,
                 userEmail: email,
             });

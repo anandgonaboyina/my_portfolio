@@ -7,6 +7,7 @@ import {
     getResourcesPage,
     getSiteProfile,
     getToolboxItems,
+    getToolkitCategories,
     getUserAccessState,
 } from "@/lib/data";
 import { getPrimaryUserEmail, isUserAuthorizedAdmin } from "@/lib/auth";
@@ -39,34 +40,42 @@ export default async function ResourcesPage({
         : { unlockedIds: new Set<string>(), allAccess: null };
     const hasAllAccess = Boolean(accessState.allAccess?.active);
 
-    // Lightweight initial load: highlights + folder counts + first page (12 items) + active plans + public toolbox
-    const [folderSummary, highlights, initialPageData, paymentSettings, toolboxItems] =
-        await Promise.all([
-            getResourceFolderCounts({ includeDrafts: false }),
-            getResourceHighlights({
-                unlockedIds: accessState.unlockedIds,
-                hasAllAccess,
-                isAdmin,
-            }),
-            getResourcesPage({
-                folder: initialFolder,
-                access: requestedTab === "library" && Boolean(userId) ? "library" : "all",
-                page: initialPage,
-                limit: 12,
-                unlockedIds: accessState.unlockedIds,
-                hasAllAccess,
-                isAdmin,
-            }),
-            getPaymentSettings(),
-            getToolboxItems(),
-        ]);
+    const [
+        folderSummary,
+        highlights,
+        initialPageData,
+        paymentSettings,
+        toolboxItems,
+        toolkitCategories,
+    ] = await Promise.all([
+        getResourceFolderCounts({ includeDrafts: false }),
+        getResourceHighlights({
+            unlockedIds: accessState.unlockedIds,
+            hasAllAccess,
+            isAdmin,
+        }),
+        getResourcesPage({
+            folder: initialFolder,
+            access: requestedTab === "library" && Boolean(userId) ? "library" : "all",
+            page: initialPage,
+            limit: 12,
+            unlockedIds: accessState.unlockedIds,
+            hasAllAccess,
+            isAdmin,
+        }),
+        getPaymentSettings(),
+        getToolboxItems(),
+        getToolkitCategories(),
+    ]);
 
-    const activePlans = (paymentSettings.allAccessPlans || []).filter((p) => p.active);
+    const activePlans = (paymentSettings.allAccessPlans || [])
+        .filter((p) => p.active)
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
     return (
         <div className="relative min-h-screen bg-gray-50 overflow-x-clip pb-24">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12">
-                <div className="text-center mb-5 sm:mb-8">
+                <div className="text-center mb-5 sm:mb-7">
                     <h1 className="text-3xl sm:text-5xl font-extrabold mb-3 tracking-tight text-gray-900">
                         {profile.sections.resourcesHeading}
                     </h1>
@@ -91,6 +100,7 @@ export default async function ResourcesPage({
                         allAccess={accessState.allAccess}
                         allAccessPlans={activePlans}
                         toolboxItems={toolboxItems}
+                        toolkitCategories={toolkitCategories}
                     />
                 </Suspense>
             </div>

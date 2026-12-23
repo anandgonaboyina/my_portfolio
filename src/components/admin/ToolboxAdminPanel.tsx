@@ -2,30 +2,33 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+    ArrowDown,
+    ArrowUp,
+    Check,
     Loader2,
     Pencil,
     Pin,
     Plus,
     Save,
+    Tag,
     Trash2,
     Wrench,
     X,
 } from "lucide-react";
 import {
-    TOOLBOX_CATEGORIES,
     TOOLBOX_ORIGINS,
-    type ToolboxCategory,
     type ToolboxItemDTO,
     type ToolboxOrigin,
+    type ToolkitCategoryDTO,
 } from "@/lib/types";
 import { slugify } from "@/lib/validation";
 import ConfirmModal from "./ConfirmModal";
 import { useToast } from "./Toast";
 
-type ToolboxForm = {
+type ToolkitForm = {
     title: string;
     slug: string;
-    category: ToolboxCategory;
+    category: string;
     origin: ToolboxOrigin;
     summary: string;
     codeSnippet: string;
@@ -37,10 +40,10 @@ type ToolboxForm = {
     order: number;
 };
 
-const EMPTY_FORM: ToolboxForm = {
+const EMPTY_FORM: ToolkitForm = {
     title: "",
     slug: "",
-    category: "AutoHotkey Scripts",
+    category: "",
     origin: "Built by Me",
     summary: "",
     codeSnippet: "",
@@ -55,24 +58,51 @@ const EMPTY_FORM: ToolboxForm = {
 export default function ToolboxAdminPanel() {
     const toast = useToast();
     const [items, setItems] = useState<ToolboxItemDTO[]>([]);
+    const [categories, setCategories] = useState<ToolkitCategoryDTO[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [form, setForm] = useState<ToolboxForm>(EMPTY_FORM);
+    const [form, setForm] = useState<ToolkitForm>(EMPTY_FORM);
     const [deleteTarget, setDeleteTarget] = useState<ToolboxItemDTO | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
+    // Dynamic Category Manager state
+    const [newCatName, setNewCatName] = useState("");
+    const [addingCat, setAddingCat] = useState(false);
+    const [renamingCatId, setRenamingCatId] = useState<string | null>(null);
+    const [renamingCatVal, setRenamingCatVal] = useState("");
+
     const refresh = useCallback(async () => {
-        const res = await fetch("/api/toolbox", { cache: "no-store" });
-        if (res.ok) setItems(await res.json());
+        const [itemsRes, catsRes] = await Promise.all([
+            fetch("/api/toolbox", { cache: "no-store" }),
+            fetch("/api/toolkit-categories", { cache: "no-store" }),
+        ]);
+        if (itemsRes.ok) setItems(await itemsRes.json());
+        if (catsRes.ok) {
+            const list: ToolkitCategoryDTO[] = await catsRes.json();
+            setCategories(list);
+            setForm((prev) =>
+                prev.category ? prev : { ...prev, category: list[0]?.name || "" }
+            );
+        }
     }, []);
 
     useEffect(() => {
         let active = true;
-        fetch("/api/toolbox", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : []))
-            .then((data) => {
-                if (active) setItems(Array.isArray(data) ? data : []);
+        Promise.all([
+            fetch("/api/toolbox", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])),
+            fetch("/api/toolkit-categories", { cache: "no-store" }).then((r) =>
+                r.ok ? r.json() : []
+            ),
+        ])
+            .then(([itemsData, catsData]) => {
+                if (!active) return;
+                setItems(Array.isArray(itemsData) ? itemsData : []);
+                const cats = Array.isArray(catsData) ? (catsData as ToolkitCategoryDTO[]) : [];
+                setCategories(cats);
+                setForm((prev) =>
+                    prev.category ? prev : { ...prev, category: cats[0]?.name || "" }
+                );
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -82,9 +112,84 @@ export default function ToolboxAdminPanel() {
         };
     }, []);
 
+    const handleAddCategory = async () => {
+        const trimmed = newCatName.trim();
+        if (!trimmed) return;
+        setAddingCat(true);
+        try {
+            const res = await fetch("/api/toolkit-categories", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: trimmed, order: categories.length }),
+            });
+            const data = (await res.json()) as Record<string, unknown>;
+            if (!res.ok) throw new Error(String(data.error || "Could not create category."));
+            toast.success(`Added category "${trimmed}"!`);
+            setNewCatName("");
+            setForm((prev) => ({ ...prev, category: trimmed }));
+            await refresh();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to add category.");
+        } finally {
+            setAddingCat(false);
+        }
+    };
+
+    const handleRenameCategory = async (cat: ToolkitCategoryDTO) => {
+        const nextName = renamingCatVal.trim();
+        if (!nextName || nextName === cat.name) {
+            setRenamingCatId(null);
+            return;
+        }
+        const res = await fetch(`/api/toolkit-categories/${cat.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: nextName, order: cat.order }),
+        });
+        if (res.ok) {
+            toast.success(`Renamed to "${nextName}"!`);
+            setRenamingCatId(null);
+            await refresh();
+        } else {
+            toast.error("Failed to rename category.");
+        }
+    };
+
+    const handleReorderCategory = async (idx: number, direction: -1 | 1) => {
+        const target = idx + direction;
+        if (target < 0 || target >= categories.length) return;
+        const a = categories[idx];
+        const b = categories[target];
+        await Promise.all([
+            fetch(`/api/toolkit-categories/${a.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: a.name, order: target }),
+            }),
+            fetch(`/api/toolkit-categories/${b.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: b.name, order: idx }),
+            }),
+        ]);
+        await refresh();
+    };
+
+    const handleDeleteCategory = async (cat: ToolkitCategoryDTO) => {
+        const res = await fetch(`/api/toolkit-categories/${cat.id}`, { method: "DELETE" });
+        if (res.ok) {
+            toast.success(`Deleted category "${cat.name}".`);
+            await refresh();
+        }
+    };
+
     const resetForm = () => {
         setEditingId(null);
-        setForm({ ...EMPTY_FORM, order: items.length + 1 });
+        setForm({
+            ...EMPTY_FORM,
+            category: categories[0]?.name || "",
+            order: items.length + 1,
+        });
     };
 
     const handleEdit = (item: ToolboxItemDTO) => {
@@ -107,12 +212,16 @@ export default function ToolboxAdminPanel() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!form.category.trim()) {
+            toast.error("Please select or create a Toolkit category first.");
+            return;
+        }
         setSaving(true);
         try {
             const payload = {
                 title: form.title.trim(),
                 slug: slugify(form.slug || form.title),
-                category: form.category,
+                category: form.category.trim(),
                 origin: form.origin,
                 summary: form.summary.trim(),
                 codeSnippet: form.codeSnippet,
@@ -135,8 +244,8 @@ export default function ToolboxAdminPanel() {
                 body: JSON.stringify(payload),
             });
             const data = (await res.json()) as Record<string, unknown>;
-            if (!res.ok) throw new Error(String(data.error || "Failed to save toolbox item."));
-            toast.success(editingId ? "Toolbox item updated!" : "Toolbox item added!");
+            if (!res.ok) throw new Error(String(data.error || "Failed to save toolkit item."));
+            toast.success(editingId ? "Toolkit item updated!" : "Toolkit item added!");
             resetForm();
             await refresh();
         } catch (err) {
@@ -164,12 +273,12 @@ export default function ToolboxAdminPanel() {
         try {
             const res = await fetch(`/api/toolbox/${deleteTarget.id}`, { method: "DELETE" });
             if (!res.ok) throw new Error("Delete failed.");
-            toast.success("Toolbox item deleted.");
+            toast.success("Toolkit item deleted.");
             if (editingId === deleteTarget.id) resetForm();
             setDeleteTarget(null);
             await refresh();
         } catch {
-            toast.error("Failed to delete toolbox item.");
+            toast.error("Failed to delete toolkit item.");
         } finally {
             setIsDeleting(false);
         }
@@ -177,6 +286,123 @@ export default function ToolboxAdminPanel() {
 
     return (
         <div className="space-y-5">
+            {/* Dynamic Toolkit Categories Manager */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                            <Tag className="w-4 h-4 text-indigo-600" />
+                            Toolkit Categories (Dynamic)
+                        </h2>
+                        <p className="text-[11px] text-slate-500">
+                            Create, rename (auto-updates items), reorder, or delete categories freely in MongoDB.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="text"
+                            value={newCatName}
+                            onChange={(e) => setNewCatName(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    void handleAddCategory();
+                                }
+                            }}
+                            placeholder="New category name..."
+                            className="p-2 border border-slate-300 rounded-xl text-xs w-44 sm:w-52"
+                        />
+                        <button
+                            type="button"
+                            disabled={addingCat || !newCatName.trim()}
+                            onClick={() => void handleAddCategory()}
+                            className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        >
+                            {addingCat ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                            Add
+                        </button>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                    {categories.map((cat, idx) => (
+                        <div
+                            key={cat.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800"
+                        >
+                            {renamingCatId === cat.id ? (
+                                <>
+                                    <input
+                                        type="text"
+                                        value={renamingCatVal}
+                                        onChange={(e) => setRenamingCatVal(e.target.value)}
+                                        className="px-1.5 py-0.5 text-xs border border-indigo-400 rounded bg-white w-28"
+                                        autoFocus
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleRenameCategory(cat)}
+                                        className="text-emerald-600 cursor-pointer"
+                                        title="Save rename"
+                                    >
+                                        <Check className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setRenamingCatId(null)}
+                                        className="text-slate-400 cursor-pointer"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <span>{cat.name}</span>
+                                    <button
+                                        type="button"
+                                        disabled={idx === 0}
+                                        onClick={() => void handleReorderCategory(idx, -1)}
+                                        className="text-slate-400 hover:text-slate-700 disabled:opacity-25 cursor-pointer"
+                                        title="Move left"
+                                    >
+                                        <ArrowUp className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={idx === categories.length - 1}
+                                        onClick={() => void handleReorderCategory(idx, 1)}
+                                        className="text-slate-400 hover:text-slate-700 disabled:opacity-25 cursor-pointer"
+                                        title="Move right"
+                                    >
+                                        <ArrowDown className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setRenamingCatId(cat.id);
+                                            setRenamingCatVal(cat.name);
+                                        }}
+                                        className="text-blue-500 hover:text-blue-700 cursor-pointer"
+                                        title="Rename"
+                                    >
+                                        <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleDeleteCategory(cat)}
+                                        className="text-rose-400 hover:text-rose-600 cursor-pointer"
+                                        title="Delete category"
+                                    >
+                                        <Trash2 className="w-3 h-3" />
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Toolkit Item Form */}
             <form
                 onSubmit={handleSubmit}
                 className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
@@ -184,7 +410,7 @@ export default function ToolboxAdminPanel() {
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="font-bold text-slate-900 text-base flex items-center gap-2">
                         <Wrench className="w-4 h-4 text-emerald-600" />
-                        {editingId ? "Edit Toolbox Item" : "Add Public Toolbox Item"}
+                        {editingId ? "Edit Toolkit Item" : "Add Public Toolkit Item"}
                     </h2>
                     {editingId && (
                         <button
@@ -223,15 +449,15 @@ export default function ToolboxAdminPanel() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <select
+                        required
                         value={form.category}
-                        onChange={(e) =>
-                            setForm({ ...form, category: e.target.value as ToolboxCategory })
-                        }
+                        onChange={(e) => setForm({ ...form, category: e.target.value })}
                         className="p-2.5 border border-slate-300 rounded-xl text-sm bg-white"
                     >
-                        {TOOLBOX_CATEGORIES.map((c) => (
-                            <option key={c} value={c}>
-                                {c}
+                        {categories.length === 0 && <option value="">Add a category above...</option>}
+                        {categories.map((c) => (
+                            <option key={c.id} value={c.name}>
+                                {c.name}
                             </option>
                         ))}
                     </select>
@@ -330,18 +556,18 @@ export default function ToolboxAdminPanel() {
                         ) : (
                             <Plus className="w-4 h-4" />
                         )}
-                        {editingId ? "Update Item" : "Add to Toolbox"}
+                        {editingId ? "Update Item" : "Add to Toolkit"}
                     </button>
                 </div>
             </form>
 
             {loading ? (
                 <div className="py-10 text-center text-sm text-slate-500">
-                    Loading toolbox items...
+                    Loading toolkit items...
                 </div>
             ) : items.length === 0 ? (
                 <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center text-sm text-slate-500">
-                    No toolbox items added yet.
+                    No toolkit items added yet.
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -403,8 +629,8 @@ export default function ToolboxAdminPanel() {
 
             <ConfirmModal
                 open={Boolean(deleteTarget)}
-                title="Delete Toolbox Item?"
-                description={`Remove "${deleteTarget?.title}" from the public Toolbox?`}
+                title="Delete Toolkit Item?"
+                description={`Remove "${deleteTarget?.title}" from the public Toolkit?`}
                 isLoading={isDeleting}
                 onConfirm={() => void handleDelete()}
                 onCancel={() => setDeleteTarget(null)}

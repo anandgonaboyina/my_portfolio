@@ -30,6 +30,7 @@ export interface ISiteProfile {
 
 const SocialLinkSchema = new Schema<SocialLinkDTO>(
     {
+        id: { type: String, default: "", trim: true },
         platform: {
             type: String,
             enum: ["linkedin", "github", "telegram", "youtube", "twitter", "instagram", "website", "email"],
@@ -37,6 +38,7 @@ const SocialLinkSchema = new Schema<SocialLinkDTO>(
         },
         label: { type: String, required: true, trim: true },
         url: { type: String, required: true, trim: true },
+        order: { type: Number, default: 0 },
     },
     { _id: false }
 );
@@ -107,7 +109,8 @@ if (
     mongoose.models.SiteProfile &&
     (!mongoose.models.SiteProfile.schema.path("resourcesVisibility") ||
         !mongoose.models.SiteProfile.schema.path("sections") ||
-        !mongoose.models.SiteProfile.schema.path("heroBannerUrl"))
+        !mongoose.models.SiteProfile.schema.path("heroBannerUrl") ||
+        !(mongoose.models.SiteProfile.schema.path("socialLinks") as { schema?: { path?: (p: string) => unknown } }).schema?.path?.("order"))
 ) {
     delete mongoose.models.SiteProfile;
 }

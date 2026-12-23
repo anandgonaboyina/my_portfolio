@@ -3,7 +3,7 @@ import { FadeIn, Typewriter } from "@/components/HomeAnimations";
 import ProjectCard from "@/components/projectCard";
 import TechStackSection from "@/components/TechStackSection";
 import BeyondCodeGallery from "@/components/BeyondCodeGallery";
-import { SocialIcon } from "@/components/SocialIcons";
+import GroupedSocialLinks from "@/components/GroupedSocialLinks";
 import { getGalleryItems, getProjects, getSiteProfile, getSkills } from "@/lib/data";
 import {
     HERO_AVATAR_TRANSFORM,
@@ -284,25 +284,15 @@ export default async function HomePage() {
                                         >
                                             Connect:
                                         </span>
-                                        <div className="flex items-center gap-2">
-                                            {profile.socialLinks.map((link) => (
-                                                <a
-                                                    key={`${link.platform}-${link.url}`}
-                                                    href={link.url}
-                                                    target={link.url.startsWith("mailto:") ? undefined : "_blank"}
-                                                    rel={link.url.startsWith("mailto:") ? undefined : "noopener noreferrer"}
-                                                    title={link.label}
-                                                    aria-label={link.label}
-                                                    className={`p-2 border rounded-full transition shadow-sm ${
-                                                        profile.heroBannerUrl
-                                                            ? "border-slate-200 text-slate-600 bg-white hover:text-blue-600 hover:border-blue-300 lg:border-white/25 lg:bg-slate-950/60 lg:text-white lg:hover:bg-slate-900/85 lg:hover:border-white/45"
-                                                            : "border-slate-200 text-slate-600 bg-white/90 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50"
-                                                    }`}
-                                                >
-                                                    <SocialIcon platform={link.platform} />
-                                                </a>
-                                            ))}
-                                        </div>
+                                        <GroupedSocialLinks
+                                            links={profile.socialLinks}
+                                            menuAlign="left"
+                                            buttonClassName={`p-2 border rounded-full transition shadow-sm inline-flex items-center justify-center ${
+                                                profile.heroBannerUrl
+                                                    ? "border-slate-200 text-slate-600 bg-white hover:text-blue-600 hover:border-blue-300 lg:border-white/25 lg:bg-slate-950/60 lg:text-white lg:hover:bg-slate-900/85 lg:hover:border-white/45"
+                                                    : "border-slate-200 text-slate-600 bg-white/90 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50"
+                                            }`}
+                                        />
                                     </div>
                                 )}
                             </FadeIn>
