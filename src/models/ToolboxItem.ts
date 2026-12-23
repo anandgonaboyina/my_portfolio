@@ -1,15 +1,10 @@
 import mongoose, { Schema, Model } from "mongoose";
-import {
-    TOOLBOX_CATEGORIES,
-    TOOLBOX_ORIGINS,
-    type ToolboxCategory,
-    type ToolboxOrigin,
-} from "@/lib/types";
+import { TOOLBOX_ORIGINS, type ToolboxOrigin } from "@/lib/types";
 
 export interface IToolboxItem {
     title: string;
     slug: string;
-    category: ToolboxCategory;
+    category: string;
     origin: ToolboxOrigin;
     summary: string;
     codeSnippet: string;
@@ -34,10 +29,12 @@ const ToolboxItemSchema = new Schema<IToolboxItem>(
             trim: true,
             index: true,
         },
+        // Dynamic category string managed via ToolkitCategory collection (no hardcoded enum!)
         category: {
             type: String,
-            enum: TOOLBOX_CATEGORIES,
-            default: "Dev Modules",
+            required: true,
+            default: "General",
+            trim: true,
             index: true,
         },
         origin: {
@@ -57,6 +54,19 @@ const ToolboxItemSchema = new Schema<IToolboxItem>(
     },
     { timestamps: true }
 );
+
+// Clear HMR-cached model if old enum validator is still attached
+if (
+    mongoose.models.ToolboxItem &&
+    "enumValues" in (mongoose.models.ToolboxItem.schema.path("category") || {})
+) {
+    const pathObj = mongoose.models.ToolboxItem.schema.path("category") as {
+        enumValues?: string[];
+    };
+    if (Array.isArray(pathObj.enumValues) && pathObj.enumValues.length > 0) {
+        delete mongoose.models.ToolboxItem;
+    }
+}
 
 const ToolboxItem: Model<IToolboxItem> =
     mongoose.models.ToolboxItem ||

@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail, isUserAuthorizedAdmin, requireAdminApi } from "@/lib/auth";
 import { purchaseGrantSchema } from "@/lib/validation";
 import { getPaymentSettings, serializePurchase } from "@/lib/data";
+import { computePlanDurationDays, getEffectivePlanPrice } from "@/lib/pricing";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
@@ -83,9 +84,9 @@ export async function POST(req: Request) {
                 const settings = await getPaymentSettings();
                 const plan = settings.allAccessPlans.find((p) => p.id === parsed.data.planId);
                 if (plan) {
-                    durationDays = plan.durationDays;
+                    durationDays = computePlanDurationDays(plan);
                     if (!planName) planName = plan.name;
-                    if (!defaultAmount) defaultAmount = plan.priceINR;
+                    if (!defaultAmount) defaultAmount = getEffectivePlanPrice(plan).priceINR;
                 }
             }
             if (!planName) planName = "All-Access Pass";

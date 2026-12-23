@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail } from "@/lib/auth";
 import { purchaseRequestSchema } from "@/lib/validation";
 import { getPaymentSettings, serializePurchase } from "@/lib/data";
+import { getEffectivePlanPrice } from "@/lib/pricing";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
@@ -66,6 +67,7 @@ export async function POST(req: Request) {
                 );
             }
 
+            const effective = getEffectivePlanPrice(plan);
             const created = await Purchase.create({
                 clerkUserId: user.id,
                 userEmail: email,
@@ -73,7 +75,8 @@ export async function POST(req: Request) {
                 resourceId: null,
                 planId: plan.id,
                 planName: plan.name,
-                amountINR: plan.priceINR || 0,
+                // Always compute charged price server-side from the active plan record
+                amountINR: effective.priceINR,
                 status: "pending",
                 provider: "manual",
                 paymentRef: parsed.data.paymentRef || "awaiting-verification",

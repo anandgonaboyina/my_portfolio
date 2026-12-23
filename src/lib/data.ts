@@ -11,6 +11,8 @@ import PaymentSettings, {
     DEFAULT_PAYMENT_SETTINGS,
 } from "@/models/PaymentSettings";
 import ToolboxItem from "@/models/ToolboxItem";
+import ToolkitCategory from "@/models/ToolkitCategory";
+import { computePlanDurationDays } from "@/lib/pricing";
 import {
     SEED_GALLERY,
     SEED_PROJECTS,
@@ -18,6 +20,7 @@ import {
     SEED_SKILLS,
 } from "@/lib/seed-data";
 import {
+    DEFAULT_TOOLKIT_CATEGORIES,
     RESOURCES_VISIBILITY_OPTIONS,
     type AccessPlanDTO,
     type ActiveAllAccessDTO,
@@ -25,6 +28,7 @@ import {
     type GalleryItemDTO,
     type PaymentProvider,
     type PaymentSettingsDTO,
+    type PlanDurationUnit,
     type ProjectDTO,
     type PurchaseDTO,
     type PurchaseScope,
@@ -37,6 +41,7 @@ import {
     type SiteProfileDTO,
     type SkillDTO,
     type ToolboxItemDTO,
+    type ToolkitCategoryDTO,
 } from "@/lib/types";
 
 export function serializeProject(doc: Record<string, unknown>): ProjectDTO {
@@ -144,14 +149,18 @@ export function serializeSiteProfile(doc: Record<string, unknown>): SiteProfileD
         heroBannerPublicId: String(doc.heroBannerPublicId || ""),
         resumeUrl: String(doc.resumeUrl || ""),
         email: String(doc.email || SEED_SITE_PROFILE.email),
-        socialLinks: rawLinks.map((l) => {
-            const link = l as Record<string, unknown>;
-            return {
-                platform: link.platform as SiteProfileDTO["socialLinks"][number]["platform"],
-                label: String(link.label || ""),
-                url: String(link.url || ""),
-            };
-        }),
+        socialLinks: rawLinks
+            .map((l, idx) => {
+                const link = l as Record<string, unknown>;
+                return {
+                    id: String(link.id || `social-${idx}`),
+                    platform: link.platform as SiteProfileDTO["socialLinks"][number]["platform"],
+                    label: String(link.label || ""),
+                    url: String(link.url || ""),
+                    order: typeof link.order === "number" ? link.order : idx,
+                };
+            })
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
         sections: {
             projectsHeading: String(rawSections.projectsHeading || defaults.projectsHeading),
             projectsSubtitle: String(rawSections.projectsSubtitle || defaults.projectsSubtitle),
@@ -696,24 +705,109 @@ export async function getToolboxItems(options?: {
     }
 }
 
+export function serializeToolkitCategory(doc: Record<string, unknown>): ToolkitCategoryDTO {
+    return {
+        id: String(doc._id),
+        name: String(doc.name || ""),
+        order: Number(doc.order ?? 0),
+    };
+}
+
+export async function getToolkitCategories(): Promise<ToolkitCategoryDTO[]> {
+    if (!isMongoConfigured()) {
+        return DEFAULT_TOOLKIT_CATEGORIES.map((name, idx) => ({
+            id: `seed-cat-${idx}`,
+            name,
+            order: idx,
+        }));
+    }
+    try {
+        await connectDB();
+        const existingCount = await ToolkitCategory.countDocuments();
+        if (existingCount === 0) {
+            // One-time seed of starter categories into MongoDB so they remain fully editable/deletable
+            await ToolkitCategory.insertMany(
+                DEFAULT_TOOLKIT_CATEGORIES.map((name, order) => ({ name, order })),
+                { ordered: false }
+            ).catch(() => {});
+        }
+        const docs = await ToolkitCategory.find().sort({ order: 1, name: 1 }).lean();
+        return docs.map((d) =>
+            serializeToolkitCategory(d as unknown as Record<string, unknown>)
+        );
+    } catch (err) {
+        console.error("[data] getToolkitCategories failed:", err);
+        return DEFAULT_TOOLKIT_CATEGORIES.map((name, idx) => ({
+            id: `seed-cat-${idx}`,
+            name,
+            order: idx,
+        }));
+    }
+}
+
 export function serializePaymentSettings(doc: Record<string, unknown>): PaymentSettingsDTO {
     const rawPlans = Array.isArray(doc.allAccessPlans) ? doc.allAccessPlans : null;
     const plans: AccessPlanDTO[] = rawPlans
-        ? rawPlans.map((p) => {
-              const plan = p as Record<string, unknown>;
-              const rawDur = plan.durationDays;
-              return {
-                  id: String(plan.id || ""),
-                  name: String(plan.name || ""),
-                  description: String(plan.description || ""),
-                  priceINR: Number(plan.priceINR ?? 0),
-                  durationDays:
-                      rawDur === null || rawDur === undefined || rawDur === ""
+        ? rawPlans
+              .map((p, idx) => {
+                  const plan = p as Record<string, unknown>;
+                  const rawLegacyDays = plan.durationDays;
+                  const legacyDays =
+                      rawLegacyDays === null ||
+                      rawLegacyDays === undefined ||
+                      rawLegacyDays === ""
                           ? null
-                          : Number(rawDur),
-                  active: Boolean(plan.active ?? true),
-              };
-          })
+                          : Number(rawLegacyDays);
+                  const rawUnit = String(plan.durationUnit || "");
+                  const durationUnit: PlanDurationUnit =
+                      rawUnit === "days" ||
+                      rawUnit === "months" ||
+                      rawUnit === "years" ||
+                      rawUnit === "lifetime"
+                          ? rawUnit
+                          : legacyDays === null
+                          ? "lifetime"
+                          : "days";
+                  const durationValue =
+                      durationUnit === "lifetime"
+                          ? null
+                          : plan.durationValue !== undefined &&
+                            plan.durationValue !== null &&
+                            plan.durationValue !== ""
+                          ? Number(plan.durationValue)
+                          : legacyDays;
+
+                  const mapped: AccessPlanDTO = {
+                      id: String(plan.id || `plan-${idx}`),
+                      name: String(plan.name || ""),
+                      description: String(plan.description || ""),
+                      durationValue,
+                      durationUnit,
+                      durationDays: computePlanDurationDays({
+                          durationValue,
+                          durationUnit,
+                          durationDays: legacyDays,
+                      }),
+                      priceINR: Number(plan.priceINR ?? 0),
+                      specialPriceINR:
+                          plan.specialPriceINR === null ||
+                          plan.specialPriceINR === undefined ||
+                          plan.specialPriceINR === ""
+                              ? null
+                              : Number(plan.specialPriceINR),
+                      specialPriceLabel: plan.specialPriceLabel
+                          ? String(plan.specialPriceLabel)
+                          : "",
+                      specialPriceExpiresAt: plan.specialPriceExpiresAt
+                          ? String(plan.specialPriceExpiresAt)
+                          : null,
+                      highlighted: Boolean(plan.highlighted),
+                      active: Boolean(plan.active ?? true),
+                      order: typeof plan.order === "number" ? plan.order : idx,
+                  };
+                  return mapped;
+              })
+              .sort((a, b) => a.order - b.order)
         : [...DEFAULT_ALL_ACCESS_PLANS];
 
     return {

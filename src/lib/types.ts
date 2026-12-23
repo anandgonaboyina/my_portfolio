@@ -92,9 +92,11 @@ export interface GalleryItemDTO {
 }
 
 export interface SocialLinkDTO {
+    id?: string;
     platform: "linkedin" | "github" | "telegram" | "youtube" | "twitter" | "instagram" | "website" | "email";
     label: string;
     url: string;
+    order?: number;
 }
 
 export const RESOURCES_VISIBILITY_OPTIONS = [
@@ -156,13 +158,23 @@ export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 
 export type PaymentsMode = "manual" | "razorpay";
 
+export const PLAN_DURATION_UNITS = ["days", "months", "years", "lifetime"] as const;
+export type PlanDurationUnit = (typeof PLAN_DURATION_UNITS)[number];
+
 export interface AccessPlanDTO {
     id: string;
     name: string;
     description: string;
+    durationValue: number | null; // null = Lifetime
+    durationUnit: PlanDurationUnit;
+    durationDays?: number | null; // legacy fallback helper
     priceINR: number;
-    durationDays: number | null; // null = Lifetime
+    specialPriceINR?: number | null;
+    specialPriceLabel?: string;
+    specialPriceExpiresAt?: string | null;
+    highlighted?: boolean;
     active: boolean;
+    order: number;
 }
 
 export interface ActiveAllAccessDTO {
@@ -259,7 +271,7 @@ export interface PurchaseDTO {
     updatedAt?: string;
 }
 
-export const TOOLBOX_CATEGORIES = [
+export const DEFAULT_TOOLKIT_CATEGORIES = [
     "AutoHotkey Scripts",
     "Chrome Extensions",
     "Dev Modules",
@@ -267,7 +279,11 @@ export const TOOLBOX_CATEGORIES = [
     "Workflows",
 ] as const;
 
-export type ToolboxCategory = (typeof TOOLBOX_CATEGORIES)[number];
+export interface ToolkitCategoryDTO {
+    id: string;
+    name: string;
+    order: number;
+}
 
 export const TOOLBOX_ORIGINS = [
     "Built by Me",
@@ -280,7 +296,7 @@ export interface ToolboxItemDTO {
     id: string;
     title: string;
     slug: string;
-    category: ToolboxCategory;
+    category: string;
     origin: ToolboxOrigin;
     summary: string;
     codeSnippet: string;

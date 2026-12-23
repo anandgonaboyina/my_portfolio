@@ -1,10 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import {
+    ArrowDown,
+    ArrowUp,
+    Check,
+    Copy,
+    FileJson,
+    Loader2,
+    Plus,
+    Save,
+    Trash2,
+} from "lucide-react";
 import type { SiteProfileDTO, SiteSectionsDTO, SocialLinkDTO, ProjectMediaDTO } from "@/lib/types";
+import { siteProfileImportSchema } from "@/lib/validation";
 import MediaUploader from "@/components/admin/MediaUploader";
 import CollapsibleSection from "@/components/admin/CollapsibleSection";
+import JsonImportModal from "@/components/admin/JsonImportModal";
 import { useToast } from "@/components/admin/Toast";
 
 const PLATFORMS: SocialLinkDTO["platform"][] = [
@@ -36,6 +48,8 @@ export default function AdminProfilePage() {
     const [saving, setSaving] = useState(false);
     const [savedAvatarIds, setSavedAvatarIds] = useState<Set<string>>(new Set());
     const [savedBannerIds, setSavedBannerIds] = useState<Set<string>>(new Set());
+    const [showImport, setShowImport] = useState(false);
+    const [copiedJson, setCopiedJson] = useState(false);
     const [typewriterText, setTypewriterText] = useState("");
     const [profile, setProfile] = useState<SiteProfileDTO>({
         key: "primary",
@@ -129,8 +143,66 @@ export default function AdminProfilePage() {
     const addSocialLink = () => {
         setProfile((prev) => ({
             ...prev,
-            socialLinks: [...prev.socialLinks, { platform: "github", label: "GitHub", url: "" }],
+            socialLinks: [
+                ...prev.socialLinks,
+                {
+                    id: `social-${Date.now().toString(36)}`,
+                    platform: "github",
+                    label: "GitHub",
+                    url: "",
+                    order: prev.socialLinks.length,
+                },
+            ],
         }));
+    };
+
+    const moveSocialLink = (idx: number, direction: -1 | 1) => {
+        setProfile((prev) => {
+            const target = idx + direction;
+            if (target < 0 || target >= prev.socialLinks.length) return prev;
+            const copy = [...prev.socialLinks];
+            const [moved] = copy.splice(idx, 1);
+            copy.splice(target, 0, moved);
+            return {
+                ...prev,
+                socialLinks: copy.map((item, i) => ({ ...item, order: i })),
+            };
+        });
+    };
+
+    const buildProfileJsonSnapshot = () => ({
+        name: profile.name,
+        location: profile.location,
+        headline: profile.headline,
+        availabilityBadge: profile.availabilityBadge,
+        typewriterStrings: typewriterText
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        bio: profile.bio,
+        resumeUrl: profile.resumeUrl,
+        email: profile.email,
+        sections: profile.sections,
+        socialLinks: profile.socialLinks.map((l, i) => ({
+            id: l.id || `social-${i}`,
+            platform: l.platform,
+            label: l.label,
+            url: l.url,
+            order: i,
+        })),
+    });
+
+    const handleCopyCurrentJson = async () => {
+        try {
+            await navigator.clipboard.writeText(
+                JSON.stringify(buildProfileJsonSnapshot(), null, 2)
+            );
+            setCopiedJson(true);
+            toast.success("Site content JSON copied! Paste into AI chat to edit.");
+            setTimeout(() => setCopiedJson(false), 2000);
+        } catch {
+            toast.error("Could not copy JSON automatically.");
+        }
     };
 
     const updateSocialLink = (idx: number, patch: Partial<SocialLinkDTO>) => {
@@ -158,7 +230,13 @@ export default function AdminProfilePage() {
                     .split("\n")
                     .map((s) => s.trim())
                     .filter(Boolean),
-                socialLinks: profile.socialLinks.filter((l) => l.label.trim() && l.url.trim()),
+                socialLinks: profile.socialLinks
+                    .filter((l) => l.label.trim() && l.url.trim())
+                    .map((l, idx) => ({
+                        ...l,
+                        id: l.id || `social-${idx}`,
+                        order: idx,
+                    })),
             };
 
             const res = await fetch("/api/profile", {
@@ -219,13 +297,37 @@ export default function AdminProfilePage() {
 
     return (
         <div className="space-y-5">
-            <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                    Site Content &amp; Profile
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                    Every heading, bio, description, badge, footer note, and link is live-editable from MongoDB.
-                </p>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                        Site Content &amp; Profile
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        Every heading, bio, description, badge, footer note, and link is live-editable from MongoDB.
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => void handleCopyCurrentJson()}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 text-xs font-bold transition cursor-pointer"
+                    >
+                        {copiedJson ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedJson ? "Copied!" : "Copy Current JSON"}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setShowImport(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition cursor-pointer"
+                    >
+                        <FileJson className="w-3.5 h-3.5" />
+                        Import JSON
+                    </button>
+                </div>
             </div>
 
             <form
@@ -516,7 +618,10 @@ export default function AdminProfilePage() {
                     </div>
                     <div className="space-y-2.5">
                         {profile.socialLinks.map((link, idx) => (
-                            <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                            <div
+                                key={link.id || idx}
+                                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 sm:p-0 rounded-xl border sm:border-0 border-slate-200 bg-slate-50 sm:bg-transparent"
+                            >
                                 <select
                                     value={link.platform}
                                     onChange={(e) =>
@@ -524,7 +629,7 @@ export default function AdminProfilePage() {
                                             platform: e.target.value as SocialLinkDTO["platform"],
                                         })
                                     }
-                                    className="sm:col-span-3 p-2 border border-slate-300 rounded-xl text-sm bg-white"
+                                    className="sm:col-span-2 p-2 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
                                 >
                                     {PLATFORMS.map((p) => (
                                         <option key={p} value={p}>
@@ -536,24 +641,46 @@ export default function AdminProfilePage() {
                                     type="text"
                                     value={link.label}
                                     onChange={(e) => updateSocialLink(idx, { label: e.target.value })}
-                                    placeholder="Label"
-                                    className="sm:col-span-3 p-2 border border-slate-300 rounded-xl text-sm"
+                                    placeholder="Label (e.g. Anand Builds)"
+                                    className="sm:col-span-3 p-2 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
                                 />
                                 <input
                                     type="text"
                                     value={link.url}
                                     onChange={(e) => updateSocialLink(idx, { url: e.target.value })}
                                     placeholder="https://..."
-                                    className="sm:col-span-5 p-2 border border-slate-300 rounded-xl text-sm"
+                                    className="sm:col-span-4 p-2 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={() => removeSocialLink(idx)}
-                                    className="sm:col-span-1 p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition"
-                                    aria-label="Remove social link"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
+                                <div className="sm:col-span-3 flex items-center justify-end gap-1">
+                                    <button
+                                        type="button"
+                                        disabled={idx === 0}
+                                        onClick={() => moveSocialLink(idx, -1)}
+                                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                        title="Move up"
+                                        aria-label="Move link up"
+                                    >
+                                        <ArrowUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={idx === profile.socialLinks.length - 1}
+                                        onClick={() => moveSocialLink(idx, 1)}
+                                        className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                        title="Move down"
+                                        aria-label="Move link down"
+                                    >
+                                        <ArrowDown className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => removeSocialLink(idx)}
+                                        className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition cursor-pointer"
+                                        aria-label="Remove social link"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
                             </div>
                         ))}
                     </div>
@@ -570,6 +697,50 @@ export default function AdminProfilePage() {
                     </button>
                 </div>
             </form>
+
+            <JsonImportModal
+                open={showImport}
+                title="Import Site Content JSON"
+                description="Paste updated site copy JSON below. Uploaded avatarUrl and heroBannerUrl are preserved automatically."
+                template={buildProfileJsonSnapshot()}
+                existingPreview={buildProfileJsonSnapshot()}
+                schema={siteProfileImportSchema}
+                onClose={() => setShowImport(false)}
+                onPopulate={(data) => {
+                    if (data.typewriterStrings) {
+                        setTypewriterText(data.typewriterStrings.join("\n"));
+                    }
+                    setProfile((prev) => ({
+                        ...prev,
+                        name: data.name ?? prev.name,
+                        location: data.location ?? prev.location,
+                        headline: data.headline ?? prev.headline,
+                        availabilityBadge: data.availabilityBadge ?? prev.availabilityBadge,
+                        bio: data.bio ?? prev.bio,
+                        resumeUrl: data.resumeUrl ?? prev.resumeUrl,
+                        email: data.email ?? prev.email,
+                        sections: {
+                            ...prev.sections,
+                            ...(data.sections || {}),
+                            ...(data.footerNote !== undefined
+                                ? { footerNote: data.footerNote }
+                                : {}),
+                        },
+                        socialLinks: data.socialLinks
+                            ? data.socialLinks.map((l, i) => ({
+                                  id: l.id || `social-${i}`,
+                                  platform: l.platform,
+                                  label: l.label,
+                                  url: l.url,
+                                  order: l.order ?? i,
+                              }))
+                            : prev.socialLinks,
+                    }));
+                    toast.info(
+                        "Form populated! Uploaded avatar & banner kept intact. Hit Save Site Content to publish."
+                    );
+                }}
+            />
         </div>
     );
 }

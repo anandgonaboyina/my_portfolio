@@ -12,20 +12,30 @@ import {
     Sparkles,
     Wrench,
 } from "lucide-react";
-import {
-    TOOLBOX_CATEGORIES,
-    type ToolboxCategory,
-    type ToolboxItemDTO,
-} from "@/lib/types";
+import type { ToolboxItemDTO, ToolkitCategoryDTO } from "@/lib/types";
 
 export default function ToolboxSection({
     items,
+    categories,
 }: {
     items: ToolboxItemDTO[];
+    categories: ToolkitCategoryDTO[];
 }) {
-    const [category, setCategory] = useState<"all" | ToolboxCategory>("all");
+    const [category, setCategory] = useState<string>("all");
     const [query, setQuery] = useState("");
     const [copiedId, setCopiedId] = useState<string | null>(null);
+
+    // Derive displayed categories from DB records plus any legacy item category strings
+    const categoryNames = useMemo(() => {
+        const set = new Set<string>();
+        categories.forEach((c) => {
+            if (c.name.trim()) set.add(c.name.trim());
+        });
+        items.forEach((i) => {
+            if (i.category.trim()) set.add(i.category.trim());
+        });
+        return Array.from(set);
+    }, [categories, items]);
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -59,13 +69,13 @@ export default function ToolboxSection({
                 <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                         <Wrench className="w-3 h-3" />
-                        Open Public Toolbox · No Sign-In Required
+                        Open Public Toolkit · No Sign-In Required
                     </div>
                     <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
                         Scripts, Utilities &amp; Daily Dev Tools
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-                        Personal AutoHotkey scripts, Chrome extensions, ESP32 snippets, dev modules, and workflows I built or rely on every day.
+                        Personal scripts, browser extensions, ESP32 snippets, dev modules, and workflows I built or rely on every day.
                     </p>
                 </div>
 
@@ -75,13 +85,13 @@ export default function ToolboxSection({
                         type="search"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Search toolbox..."
+                        placeholder="Search toolkit..."
                         className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                     />
                 </div>
             </div>
 
-            {/* Category Filter Pills */}
+            {/* Dynamic Category Filter Pills */}
             <div className="flex flex-wrap gap-1.5">
                 <button
                     type="button"
@@ -94,7 +104,7 @@ export default function ToolboxSection({
                 >
                     All ({items.length})
                 </button>
-                {TOOLBOX_CATEGORIES.map((cat) => {
+                {categoryNames.map((cat) => {
                     const count = items.filter((i) => i.category === cat).length;
                     return (
                         <button
@@ -118,11 +128,11 @@ export default function ToolboxSection({
                 <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-1.5">
                     <Wrench className="w-7 h-7 text-slate-300 mx-auto" />
                     <p className="text-sm font-bold text-slate-700">
-                        {items.length === 0 ? "Toolbox items coming soon" : "No tools match your filter"}
+                        {items.length === 0 ? "Toolkit items coming soon" : "No tools match your filter"}
                     </p>
                     <p className="text-xs text-slate-500">
                         {items.length === 0
-                            ? "Add AutoHotkey scripts, extensions, and ESP32 snippets from Resources Admin → Toolbox."
+                            ? "Add scripts, extensions, and utilities from Resources Admin → Toolkit."
                             : "Try another category or clear your search query."}
                     </p>
                 </div>

@@ -1,13 +1,13 @@
 import { z } from "zod";
 import {
     GALLERY_CATEGORIES,
+    PLAN_DURATION_UNITS,
     PURCHASE_SCOPES,
     PURCHASE_STATUSES,
     RESOURCE_ACCESS_TYPES,
     RESOURCE_TYPES,
     RESOURCES_VISIBILITY_OPTIONS,
     SKILL_CATEGORIES,
-    TOOLBOX_CATEGORIES,
     TOOLBOX_ORIGINS,
 } from "@/lib/types";
 
@@ -158,6 +158,7 @@ export const galleryImportSchema = z.object({
 });
 
 export const socialLinkSchema = z.object({
+    id: z.string().trim().max(80).optional(),
     platform: z.enum([
         "linkedin",
         "github",
@@ -170,6 +171,7 @@ export const socialLinkSchema = z.object({
     ]),
     label: z.string().trim().min(1).max(60),
     url: z.string().trim().min(1).max(500),
+    order: z.number().int().optional(),
 });
 
 export const siteSectionsSchema = z.object({
@@ -293,13 +295,34 @@ export const resourceImportSchema = z.object({
     order: z.number().int().default(0),
 });
 
+export const siteProfileImportSchema = z.object({
+    name: z.string().trim().min(1).max(100).optional(),
+    headline: z.string().trim().min(1).max(200).optional(),
+    typewriterStrings: z.array(z.string().trim().min(1)).optional(),
+    bio: z.string().trim().min(1).max(2000).optional(),
+    location: z.string().trim().max(120).optional(),
+    availabilityBadge: z.string().trim().max(120).optional(),
+    resumeUrl: optionalUrl.optional(),
+    email: z.string().trim().email("Must be a valid email address").or(z.literal("")).optional(),
+    socialLinks: z.array(socialLinkSchema).optional(),
+    sections: siteSectionsSchema.partial().optional(),
+    footerNote: z.string().trim().max(300).optional(),
+});
+
 export const accessPlanSchema = z.object({
     id: z.string().trim().min(1).max(60),
     name: z.string().trim().min(2, "Plan name is required").max(80),
     description: z.string().trim().max(300).default(""),
+    durationValue: z.number().int().positive().nullable().default(null),
+    durationUnit: z.enum(PLAN_DURATION_UNITS).default("months"),
+    durationDays: z.number().int().positive().nullable().optional(),
     priceINR: z.number().nonnegative(),
-    durationDays: z.number().int().positive().nullable().default(null),
+    specialPriceINR: z.number().nonnegative().nullable().optional(),
+    specialPriceLabel: z.string().trim().max(60).optional().default(""),
+    specialPriceExpiresAt: z.string().trim().nullable().optional(),
+    highlighted: z.boolean().optional().default(false),
     active: z.boolean().default(true),
+    order: z.number().int().optional().default(0),
 });
 
 export const paymentSettingsSchema = z.object({
@@ -347,6 +370,11 @@ export const purchaseGrantSchema = z
         path: ["resourceId"],
     });
 
+export const toolkitCategorySchema = z.object({
+    name: z.string().trim().min(1, "Category name is required").max(80),
+    order: z.number().int().optional().default(0),
+});
+
 export const toolboxPayloadSchema = z.object({
     title: z.string().trim().min(2, "Title is required").max(140),
     slug: z
@@ -354,7 +382,7 @@ export const toolboxPayloadSchema = z.object({
         .trim()
         .optional()
         .transform((v) => (v ? slugify(v) : "")),
-    category: z.enum(TOOLBOX_CATEGORIES).default("Dev Modules"),
+    category: z.string().trim().min(1, "Category is required").max(80),
     origin: z.enum(TOOLBOX_ORIGINS).default("Built by Me"),
     summary: z.string().trim().min(5, "Summary is required").max(800),
     codeSnippet: z.string().max(10000).default(""),

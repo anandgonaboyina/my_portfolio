@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
     ClerkLoaded,
@@ -10,6 +11,8 @@ import {
     UserProfile,
 } from "@clerk/nextjs";
 import {
+    ArrowLeft,
+    ArrowRight,
     BookOpen,
     CheckCircle2,
     ChevronDown,
@@ -17,7 +20,6 @@ import {
     ChevronRight,
     Clock,
     Code2,
-    Compass,
     Crown,
     FileText,
     Film,
@@ -33,14 +35,17 @@ import {
     Search,
     Sparkles,
     StickyNote,
+    Tag,
     UserCircle2,
     Users,
     Wrench,
+    X,
 } from "lucide-react";
 import {
     RESOURCE_PREVIEW_TRANSFORM,
     optimizeCloudinaryUrl,
 } from "@/lib/cloudinary-url";
+import { formatPlanDuration, getEffectivePlanPrice } from "@/lib/pricing";
 import type {
     AccessPlanDTO,
     ActiveAllAccessDTO,
@@ -51,6 +56,7 @@ import type {
     ResourcesPageDTO,
     ResourcesVisibility,
     ToolboxItemDTO,
+    ToolkitCategoryDTO,
 } from "@/lib/types";
 import AllAccessCheckoutModal from "./AllAccessCheckoutModal";
 import MyAccessRequestsView from "./MyAccessRequestsView";
@@ -79,7 +85,7 @@ const TYPE_BADGE_BG: Record<ResourceType, string> = {
     course: "from-violet-900 via-indigo-900 to-slate-900 text-violet-200",
 };
 
-type HubSection = "explore" | "toolbox" | "access" | "profile";
+type HubSection = "catalog" | "toolkit" | "access" | "profile";
 
 interface FolderNode {
     name: string;
@@ -301,6 +307,7 @@ export default function ResourcesHub({
     allAccess = null,
     allAccessPlans = [],
     toolboxItems = [],
+    toolkitCategories = [],
 }: {
     initialPage: ResourcesPageDTO;
     highlights: ResourceHighlightsDTO;
@@ -315,17 +322,19 @@ export default function ResourcesHub({
     allAccess?: ActiveAllAccessDTO | null;
     allAccessPlans?: AccessPlanDTO[];
     toolboxItems?: ToolboxItemDTO[];
+    toolkitCategories?: ToolkitCategoryDTO[];
 }) {
     const searchParams = useSearchParams();
     const rawTab = searchParams.get("tab") || "";
+    // Always default to "catalog" unless explicitly navigated via ?tab=toolkit / access / profile
     const initialSection: HubSection =
-        rawTab === "toolbox"
-            ? "toolbox"
+        rawTab === "toolkit" || rawTab === "toolbox"
+            ? "toolkit"
             : rawTab === "access" && isSignedIn
             ? "access"
             : rawTab === "profile" && isSignedIn
             ? "profile"
-            : "explore";
+            : "catalog";
 
     const [section, setSection] = useState<HubSection>(initialSection);
     const [accessTab, setAccessTab] = useState<"all" | "free" | "paid" | "library">(
@@ -354,8 +363,15 @@ export default function ResourcesHub({
     const [pageData, setPageData] = useState<ResourcesPageDTO>(initialPage);
     const [loading, setLoading] = useState(false);
     const [activeResource, setActiveResource] = useState<ResourceItemDTO | null>(null);
+    const [showPlansModal, setShowPlansModal] = useState(false);
     const [selectedPlan, setSelectedPlan] = useState<AccessPlanDTO | null>(null);
+    const [plansNow, setPlansNow] = useState<number>(0);
     const isFirstRender = useRef(true);
+
+    const openPlansPicker = () => {
+        setPlansNow(Date.now());
+        setShowPlansModal(true);
+    };
 
     const folderTree = useMemo(
         () => buildFolderTreeFromCounts(folderCounts),
@@ -669,6 +685,9 @@ export default function ResourcesHub({
 
     const isCourseGrid = typeFilter === "course";
     const items = pageData.items;
+    const isPrimaryTab = section === "catalog" || section === "toolkit";
+    const canShowAllAccessPromo =
+        allAccessPlans.length > 0 && !(allAccess?.active && allAccess.expiresAt === null);
 
     const passBadgeText = allAccess?.active
         ? allAccess.expiresAt
@@ -677,152 +696,164 @@ export default function ResourcesHub({
         : "Free Account";
 
     return (
-        <div className="space-y-5">
-            {/* Clean Top Account Bar + Primary Section Tabs */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    {/* User Identity Strip */}
-                    {isSignedIn ? (
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            {userAvatar ? (
-                                <img
-                                    src={userAvatar}
-                                    alt={userName || "Account"}
-                                    className="w-9 h-9 rounded-full object-cover border border-slate-200 flex-shrink-0"
-                                />
-                            ) : (
-                                <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm flex-shrink-0">
-                                    {(userName || userEmail || "U")[0]?.toUpperCase()}
-                                </div>
-                            )}
-                            <div className="min-w-0">
-                                <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                    {userName || userEmail}
-                                </div>
-                                <span
-                                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                        allAccess?.active
-                                            ? "bg-amber-100 text-amber-900 border border-amber-200"
-                                            : "bg-slate-100 text-slate-600"
-                                    }`}
-                                >
-                                    {allAccess?.active && (
-                                        <Crown className="w-2.5 h-2.5 text-amber-600" />
-                                    )}
-                                    {passBadgeText}
-                                </span>
+        <div className="space-y-4">
+            {/* 1. Full-Width 2-Tab Segmented Switch (Catalog | Toolkit) — zero mobile overflow */}
+            <div
+                role="tablist"
+                aria-label="Resources section switch"
+                className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200 w-full max-w-md mx-auto shadow-inner"
+            >
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={section === "catalog"}
+                    onClick={() => setSection("catalog")}
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs sm:text-sm transition cursor-pointer ${
+                        section === "catalog"
+                            ? "bg-white text-slate-900 shadow-sm font-bold"
+                            : "text-slate-600 hover:text-slate-900 font-semibold"
+                    }`}
+                >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    Catalog
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={section === "toolkit"}
+                    onClick={() => setSection("toolkit")}
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs sm:text-sm transition cursor-pointer ${
+                        section === "toolkit"
+                            ? "bg-white text-slate-900 shadow-sm font-bold"
+                            : "text-slate-600 hover:text-slate-900 font-semibold"
+                    }`}
+                >
+                    <Wrench className="w-3.5 h-3.5" />
+                    Toolkit
+                </button>
+            </div>
+
+            {/* 2. Compact Account Bar (zero horizontal clipping on 375px) */}
+            <div className="bg-white border border-slate-200 rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+                {isSignedIn ? (
+                    <div className="flex items-center gap-2 min-w-0">
+                        {userAvatar ? (
+                            <img
+                                src={userAvatar}
+                                alt={userName || "Account"}
+                                className="w-8 h-8 rounded-full object-cover border border-slate-200 flex-shrink-0"
+                            />
+                        ) : (
+                            <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                                {(userName || userEmail || "U")[0]?.toUpperCase()}
                             </div>
-                        </div>
-                    ) : (
-                        <div className="flex items-center gap-2 text-xs text-slate-600">
-                            <BookOpen className="w-4 h-4 text-indigo-600" />
-                            <span>Browse free notes &amp; Toolbox without signing in.</span>
-                        </div>
-                    )}
-
-                    {/* Auth Button with Clerk Loading Fallback */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                        <ClerkLoading>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-400 text-xs font-semibold">
-                                <Loader2 className="w-3 h-3 animate-spin" /> Auth...
+                        )}
+                        <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate max-w-[140px] sm:max-w-[220px]">
+                                {userName || userEmail}
+                            </div>
+                            <span
+                                className={`inline-flex items-center gap-1 text-[10px] font-bold ${
+                                    allAccess?.active ? "text-amber-700" : "text-slate-500"
+                                }`}
+                            >
+                                {allAccess?.active && <Crown className="w-2.5 h-2.5 text-amber-500" />}
+                                {passBadgeText}
                             </span>
-                        </ClerkLoading>
-                        <ClerkLoaded>
-                            {isSignedIn ? (
-                                <SignOutButton>
-                                    <button
-                                        type="button"
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-bold transition cursor-pointer"
-                                    >
-                                        <LogOut className="w-3.5 h-3.5" />
-                                        Sign Out
-                                    </button>
-                                </SignOutButton>
-                            ) : (
-                                <SignInButton mode="modal">
-                                    <button
-                                        type="button"
-                                        className="px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
-                                    >
-                                        Sign In
-                                    </button>
-                                </SignInButton>
-                            )}
-                        </ClerkLoaded>
+                        </div>
                     </div>
-                </div>
+                ) : (
+                    <span className="text-[11px] sm:text-xs text-slate-600 font-medium">
+                        Free notes &amp; Toolkit open to everyone.
+                    </span>
+                )}
 
-                {/* Primary Section Navigation Tabs */}
-                <div className="flex overflow-x-auto gap-1.5 pt-2 border-t border-slate-100 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <button
-                        type="button"
-                        onClick={() => setSection("explore")}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
-                            section === "explore"
-                                ? "bg-indigo-600 text-white shadow-sm"
-                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                    >
-                        <Compass className="w-3.5 h-3.5" /> Explore
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setSection("toolbox")}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
-                            section === "toolbox"
-                                ? "bg-emerald-600 text-white shadow-sm"
-                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                    >
-                        <Wrench className="w-3.5 h-3.5" /> Toolbox
-                        <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded-full ${
-                                section === "toolbox"
-                                    ? "bg-white/20 text-white"
-                                    : "bg-emerald-100 text-emerald-700"
-                            }`}
-                        >
-                            Public
-                        </span>
-                    </button>
+                <div className="flex items-center gap-1.5 flex-wrap">
                     {isSignedIn && (
                         <>
                             <button
                                 type="button"
                                 onClick={() => setSection("access")}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                                     section === "access"
-                                        ? "bg-blue-600 text-white shadow-sm"
+                                        ? "bg-blue-600 text-white"
                                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                                 }`}
                             >
-                                <ReceiptText className="w-3.5 h-3.5" /> My Access &amp; Requests
+                                <ReceiptText className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">My Access &amp; Requests</span>
+                                <span className="sm:hidden">Requests</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSection("profile")}
-                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                                     section === "profile"
-                                        ? "bg-slate-900 text-white shadow-sm"
+                                        ? "bg-slate-900 text-white"
                                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                                 }`}
                             >
-                                <UserCircle2 className="w-3.5 h-3.5" /> My Profile
+                                <UserCircle2 className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">My Profile</span>
+                                <span className="sm:hidden">Profile</span>
                             </button>
                         </>
                     )}
+
+                    <ClerkLoading>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-400 text-[11px] font-semibold">
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                        </span>
+                    </ClerkLoading>
+                    <ClerkLoaded>
+                        {isSignedIn ? (
+                            <SignOutButton>
+                                <button
+                                    type="button"
+                                    title="Sign Out"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-[11px] font-bold transition cursor-pointer"
+                                >
+                                    <LogOut className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Sign Out</span>
+                                </button>
+                            </SignOutButton>
+                        ) : (
+                            <SignInButton mode="modal">
+                                <button
+                                    type="button"
+                                    className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800 transition cursor-pointer"
+                                >
+                                    Sign In
+                                </button>
+                            </SignInButton>
+                        )}
+                    </ClerkLoaded>
                 </div>
             </div>
 
-            {/* ── TOOLBOX SECTION (Public, Zero Login Required) ─────────────────────── */}
-            {section === "toolbox" && <ToolboxSection items={toolboxItems} />}
+            {!isPrimaryTab && (
+                <div>
+                    <button
+                        type="button"
+                        onClick={() => setSection("catalog")}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5" /> Back to Catalog
+                    </button>
+                </div>
+            )}
 
-            {/* ── MY ACCESS & REQUESTS SECTION ──────────────────────────────────────── */}
+            {/* ── TOOLKIT (Public, Dynamic Categories, Zero Login) ─────────────────── */}
+            {section === "toolkit" && (
+                <ToolboxSection items={toolboxItems} categories={toolkitCategories} />
+            )}
+
+            {/* ── MY ACCESS & REQUESTS ──────────────────────────────────────────────── */}
             {section === "access" && isSignedIn && (
                 <MyAccessRequestsView onOpenSlug={handleOpenBySlug} />
             )}
 
-            {/* ── MY PROFILE SECTION (Embedded Clerk Profile + Pass Summary) ───────── */}
+            {/* ── MY PROFILE ────────────────────────────────────────────────────────── */}
             {section === "profile" && isSignedIn && (
                 <div className="space-y-4">
                     <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -851,7 +882,7 @@ export default function ResourcesHub({
                                               year: "numeric",
                                           })} (${allAccess.daysLeft ?? 0} days left)`
                                         : "Permanent lifetime access to all paid resources."
-                                    : "Unlock single items or grab an All-Access Pass from the Explore tab."}
+                                    : "Free notes & Toolkit are open. Unlock individual items or an All-Access Pass anytime."}
                             </p>
                         </div>
                         <button
@@ -877,58 +908,9 @@ export default function ResourcesHub({
                 </div>
             )}
 
-            {/* ── EXPLORE SECTION (Highlights + All-Access Banner + Folder Explorer) ── */}
-            {section === "explore" && (
+            {/* ── CATALOG (Free Content & Highlights First; Non-Intrusive Pass Strip Below) ── */}
+            {section === "catalog" && (
                 <>
-                    {/* Compact All-Access Pass Banner */}
-                    {allAccessPlans.length > 0 && !(allAccess?.active && allAccess.expiresAt === null) && (
-                        <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div>
-                                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-1">
-                                        <Crown className="w-3 h-3" /> All-Access Pass
-                                    </div>
-                                    <h2 className="text-base sm:text-lg font-extrabold leading-tight">
-                                        Unlock Every Paid Note, PDF &amp; Course in One Pass
-                                    </h2>
-                                    <p className="text-[11px] sm:text-xs text-slate-300">
-                                        Better value than single-item unlocks — choose your validity below.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                {allAccessPlans.map((plan) => (
-                                    <button
-                                        key={plan.id}
-                                        type="button"
-                                        onClick={() => setSelectedPlan(plan)}
-                                        className="text-left p-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 hover:border-amber-300/60 transition flex flex-col gap-1 cursor-pointer"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-xs font-bold text-white">
-                                                {plan.name}
-                                            </span>
-                                            <span className="text-sm font-extrabold text-amber-300">
-                                                ₹{plan.priceINR}
-                                            </span>
-                                        </div>
-                                        <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-200">
-                                            {plan.durationDays === null ? (
-                                                <>
-                                                    <InfinityIcon className="w-3 h-3 text-emerald-300" /> Lifetime Access
-                                                </>
-                                            ) : (
-                                                `${plan.durationDays} days validity`
-                                            )}
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Teaser Banner when Coming Soon or Empty */}
                     {(visibility === "coming_soon" || totalCount === 0) && (
                         <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-indigo-50 via-blue-50 to-purple-50 border border-indigo-200 text-center space-y-1.5">
                             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
@@ -974,9 +956,7 @@ export default function ResourcesHub({
                                     <span>All Resources</span>
                                     <span
                                         className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                                            selectedFolder === ""
-                                                ? "bg-white/20 text-white"
-                                                : "bg-slate-200 text-slate-600"
+                                            selectedFolder === "" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
                                         }`}
                                     >
                                         {totalCount}
@@ -1026,7 +1006,6 @@ export default function ResourcesHub({
 
                             {/* Right Side */}
                             <div className="flex-1 min-w-0 w-full space-y-5">
-                                {/* Highlights */}
                                 {showHighlights &&
                                     (highlights.pinned.length > 0 ||
                                         highlights.recent.length > 0) && (
@@ -1226,11 +1205,145 @@ export default function ResourcesHub({
                                         No resources match your current folder or filter.
                                     </p>
                                 )}
+
+                                {/* Low-profile Non-Intrusive All-Access Pass Strip (below catalog content) */}
+                                {canShowAllAccessPromo && (
+                                    <div className="mt-6 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 via-white to-slate-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                                                <Crown className="w-4 h-4" />
+                                            </span>
+                                            <p className="text-xs sm:text-sm font-semibold text-slate-700">
+                                                Want every paid note, PDF &amp; course unlocked in one go?
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={openPlansPicker}
+                                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-indigo-600 transition whitespace-nowrap cursor-pointer flex-shrink-0"
+                                        >
+                                            View All-Access Pass
+                                            <ArrowRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
                 </>
             )}
+
+            {/* Dynamic All-Access Plans Picker Modal */}
+            {showPlansModal &&
+                typeof document !== "undefined" &&
+                createPortal(
+                    <div
+                        className="fixed inset-0 z-[9998] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={() => setShowPlansModal(false)}
+                    >
+                        <div
+                            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+                                <div>
+                                    <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                                        <Crown className="w-3.5 h-3.5 text-amber-500" /> All-Access Pass
+                                    </div>
+                                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
+                                        Choose Your Validity
+                                    </h3>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPlansModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+                                    aria-label="Close plans"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {allAccessPlans.map((plan) => {
+                                    const eff = getEffectivePlanPrice(plan, plansNow || 0);
+                                    const durLabel = formatPlanDuration(plan);
+                                    return (
+                                        <button
+                                            key={plan.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setShowPlansModal(false);
+                                                setSelectedPlan(plan);
+                                            }}
+                                            className={`text-left rounded-2xl p-4 border transition flex flex-col gap-2 cursor-pointer relative ${
+                                                plan.highlighted
+                                                    ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-500/20"
+                                                    : "border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm"
+                                            }`}
+                                        >
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="font-extrabold text-slate-900 text-sm">
+                                                    {plan.name}
+                                                </span>
+                                                {plan.highlighted && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-extrabold uppercase">
+                                                        Best Value
+                                                    </span>
+                                                )}
+                                                {eff.isOfferActive && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-bold inline-flex items-center gap-0.5">
+                                                        <Tag className="w-2.5 h-2.5" /> {eff.offerLabel}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-baseline gap-2">
+                                                <span className="text-2xl font-extrabold text-slate-900">
+                                                    ₹{eff.priceINR}
+                                                </span>
+                                                {eff.isOfferActive && (
+                                                    <span className="text-xs line-through text-slate-400 font-semibold">
+                                                        ₹{eff.regularPriceINR}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-indigo-700">
+                                                {plan.durationUnit === "lifetime" ||
+                                                plan.durationValue === null ? (
+                                                    <span className="inline-flex items-center gap-1 text-emerald-700">
+                                                        <InfinityIcon className="w-3.5 h-3.5" /> Lifetime Access
+                                                    </span>
+                                                ) : (
+                                                    <span>{durLabel}</span>
+                                                )}
+                                                {eff.endsInLabel && (
+                                                    <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold">
+                                                        {eff.endsInLabel}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {plan.description && (
+                                                <p className="text-xs text-slate-600 leading-relaxed">
+                                                    {plan.description}
+                                                </p>
+                                            )}
+
+                                            <span className="mt-auto pt-2 inline-flex items-center gap-1 text-xs font-bold text-indigo-600">
+                                                Select Pass <ArrowRight className="w-3.5 h-3.5" />
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>,
+                    document.body
+                )}
 
             {activeResource && (
                 <ResourceViewerModal
