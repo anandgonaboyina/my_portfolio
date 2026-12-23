@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
@@ -58,6 +59,8 @@ async function handleUpdate(
             await destroyCloudinaryMedia({ publicId: oldPublicId, resourceType: "image" });
         }
 
+        revalidatePath("/");
+
         return NextResponse.json(
             serializeSkill(existing.toObject() as unknown as Record<string, unknown>)
         );
@@ -107,6 +110,7 @@ export async function DELETE(
         }
 
         await Skill.findByIdAndDelete(id);
+        revalidatePath("/");
         return NextResponse.json({ message: "Skill deleted." });
     } catch (error) {
         console.error("[api/skills/[id]] DELETE error:", error);

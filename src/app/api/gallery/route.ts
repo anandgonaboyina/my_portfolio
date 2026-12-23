@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
 import { galleryPayloadSchema } from "@/lib/validation";
@@ -51,6 +52,9 @@ export async function POST(req: Request) {
                 publicId: data.media.publicId || extractCloudinaryPublicId(data.media.url) || "",
             },
         });
+
+        revalidatePath("/");
+        revalidatePath("/gallery");
 
         return NextResponse.json(
             serializeGalleryItem(created.toObject() as unknown as Record<string, unknown>),

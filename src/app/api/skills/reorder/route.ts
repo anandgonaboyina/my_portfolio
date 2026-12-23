@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
@@ -29,6 +30,8 @@ export async function PATCH(req: Request) {
         if (ops.length > 0) {
             await Skill.bulkWrite(ops);
         }
+
+        revalidatePath("/");
 
         return NextResponse.json({ message: "Skills reordered." });
     } catch (error) {

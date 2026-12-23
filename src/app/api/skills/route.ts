@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
 import { skillPayloadSchema } from "@/lib/validation";
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
 
         await connectDB();
         const created = await Skill.create(parsed.data);
+        revalidatePath("/");
         return NextResponse.json(
             serializeSkill(created.toObject() as unknown as Record<string, unknown>),
             { status: 201 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
 import { projectPayloadSchema, slugify } from "@/lib/validation";
@@ -55,8 +56,13 @@ export async function POST(req: Request) {
 
         const created = await Project.create({
             ...data,
+            order: Number(data.order ?? 0),
             media: normalizedMedia,
         });
+
+        revalidatePath("/");
+        revalidatePath("/projects");
+        revalidatePath(`/projects/${created.slug}`);
 
         return NextResponse.json(
             serializeProject(created.toObject() as unknown as Record<string, unknown>),

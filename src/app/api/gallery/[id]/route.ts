@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
@@ -69,6 +70,9 @@ async function handleUpdate(
             });
         }
 
+        revalidatePath("/");
+        revalidatePath("/gallery");
+
         return NextResponse.json(
             serializeGalleryItem(existing.toObject() as unknown as Record<string, unknown>)
         );
@@ -110,6 +114,8 @@ export async function DELETE(
         }
 
         await GalleryItem.findByIdAndDelete(id);
+        revalidatePath("/");
+        revalidatePath("/gallery");
         return NextResponse.json({ message: "Gallery item and media deleted." });
     } catch (error) {
         console.error("[api/gallery/[id]] DELETE error:", error);

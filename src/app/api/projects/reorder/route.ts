@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
@@ -29,6 +30,9 @@ export async function PATCH(req: Request) {
         if (ops.length > 0) {
             await Project.bulkWrite(ops);
         }
+
+        revalidatePath("/");
+        revalidatePath("/projects");
 
         return NextResponse.json({ message: "Projects reordered." });
     } catch (error) {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
@@ -100,6 +101,7 @@ async function handleUpdate(
             return Boolean(oldId && !nextPublicIds.has(oldId));
         });
 
+        const previousSlug = existing.slug;
         existing.title = data.title;
         existing.slug = data.slug;
         existing.summary = data.summary;
@@ -109,13 +111,20 @@ async function handleUpdate(
         existing.liveUrl = data.liveUrl;
         existing.repoUrl = data.repoUrl;
         existing.featured = data.featured;
-        existing.order = data.order;
+        existing.order = Number(data.order ?? 0);
         existing.media = normalizedMedia;
 
         await existing.save();
 
         if (removedAssets.length > 0) {
             await destroyManyCloudinaryMedia(removedAssets);
+        }
+
+        revalidatePath("/");
+        revalidatePath("/projects");
+        if (previousSlug) revalidatePath(`/projects/${previousSlug}`);
+        if (existing.slug && existing.slug !== previousSlug) {
+            revalidatePath(`/projects/${existing.slug}`);
         }
 
         return NextResponse.json(
@@ -167,7 +176,12 @@ export async function DELETE(
         await deleteEmptyCloudinaryFolder(`portfolio/projects/${existing.slug}/videos`);
         await deleteEmptyCloudinaryFolder(`portfolio/projects/${existing.slug}`);
 
+        const deletedSlug = existing.slug;
         await Project.findByIdAndDelete(id);
+
+        revalidatePath("/");
+        revalidatePath("/projects");
+        if (deletedSlug) revalidatePath(`/projects/${deletedSlug}`);
 
         return NextResponse.json({ message: "Project and associated media deleted." });
     } catch (error) {
