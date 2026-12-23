@@ -89,8 +89,15 @@ export async function POST(req: Request) {
             amountINR: parsed.data.amountINR ?? resource.priceINR ?? 0,
             status: parsed.data.status,
             paymentRef: parsed.data.paymentRef || "admin-grant",
+            provider: "manual",
             grantedByAdmin: parsed.data.grantedByAdmin,
         });
+
+        if (parsed.data.status === "completed") {
+            await ResourceItem.findByIdAndUpdate(resource._id, {
+                $inc: { purchaseCount: 1 },
+            });
+        }
 
         const populated = await Purchase.findById(created._id)
             .populate("resourceId", "title slug")

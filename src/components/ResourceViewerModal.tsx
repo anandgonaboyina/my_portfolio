@@ -10,8 +10,10 @@ import {
     Check,
     Clock,
     Copy,
+    CreditCard,
     Download,
     ExternalLink,
+    Eye,
     Loader2,
     Lock,
     Mail,
@@ -20,7 +22,37 @@ import {
     Smartphone,
     X,
 } from "lucide-react";
-import type { PaymentSettingsDTO, ResourceItemDTO } from "@/lib/types";
+import {
+    RESOURCE_PREVIEW_TRANSFORM,
+    optimizeCloudinaryUrl,
+} from "@/lib/cloudinary-url";
+import type { PaymentSettingsDTO, PaymentsMode, ResourceItemDTO } from "@/lib/types";
+
+interface PaymentSettingsResponse extends PaymentSettingsDTO {
+    paymentsMode?: PaymentsMode;
+    razorpayEnabled?: boolean;
+    razorpayKeyId?: string;
+}
+
+declare global {
+    interface Window {
+        Razorpay?: new (options: Record<string, unknown>) => {
+            open: () => void;
+        };
+    }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+    if (typeof window === "undefined") return Promise.resolve(false);
+    if (window.Razorpay) return Promise.resolve(true);
+    return new Promise((resolve) => {
+        const script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.onload = () => resolve(true);
+        script.onerror = () => resolve(false);
+        document.body.appendChild(script);
+    });
+}
 
 interface AccessPayload {
     granted: boolean;
@@ -41,11 +73,13 @@ export default function ResourceViewerModal({
     isSignedIn,
     userEmail = "",
     onClose,
+    onUnlocked,
 }: {
     resource: ResourceItemDTO;
     isSignedIn: boolean;
     userEmail?: string;
     onClose: () => void;
+    onUnlocked?: () => void;
 }) {
     const [loading, setLoading] = useState(true);
     const [accessData, setAccessData] = useState<AccessPayload | null>(null);
@@ -53,10 +87,14 @@ export default function ResourceViewerModal({
         status: number;
         message: string;
         code?: string;
+        previewUrl?: string;
+        previewExcerpt?: string;
     } | null>(null);
 
-    // Dynamic UPI Checkout state
-    const [paymentSettings, setPaymentSettings] = useState<PaymentSettingsDTO | null>(null);
+    // Dual-mode Checkout state
+    const [paymentSettings, setPaymentSettings] = useState<PaymentSettingsResponse | null>(null);
+    const [razorpayBusy, setRazorpayBusy] = useState(false);
+    const [accessRefreshTick, setAccessRefreshTick] = useState(0);
     const [utrRef, setUtrRef] = useState("");
     const [submittingRef, setSubmittingRef] = useState(false);
     const [refSubmitted, setRefSubmitted] = useState(false);
@@ -82,9 +120,13 @@ export default function ResourceViewerModal({
                         status: res.status,
                         message: String(body.error || "Access denied."),
                         code: body.code ? String(body.code) : undefined,
+                        previewUrl: body.previewUrl ? String(body.previewUrl) : resource.previewUrl,
+                        previewExcerpt: body.previewExcerpt
+                            ? String(body.previewExcerpt)
+                            : resource.previewExcerpt,
                     });
                     if (body.code === "PURCHASE_REQUIRED") {
-                        // Fetch live PaymentSettings for dynamic UPI QR checkout
+                        // Fetch live PaymentSettings (plus dual-mode flag)
                         fetch("/api/payment-settings", { cache: "no-store" })
                             .then((r) => (r.ok ? r.json() : null))
                             .then((settings) => {
@@ -94,6 +136,7 @@ export default function ResourceViewerModal({
                     }
                     return;
                 }
+                setErrorState(null);
                 setAccessData(body as unknown as AccessPayload);
             })
             .catch(() => {
@@ -118,7 +161,7 @@ export default function ResourceViewerModal({
             document.body.style.overflow = "";
             window.removeEventListener("keydown", onKey);
         };
-    }, [resource.slug, onClose]);
+    }, [resource.slug, resource.previewUrl, resource.previewExcerpt, accessRefreshTick, onClose]);
 
     const isPdf =
         resource.type === "pdf" ||
@@ -204,6 +247,78 @@ export default function ResourceViewerModal({
         }
     };
 
+    const handleRazorpayCheckout = async () => {
+        setRazorpayBusy(true);
+        setRefError("");
+        try {
+            const loaded = await loadRazorpayScript();
+            if (!loaded || !window.Razorpay) {
+                throw new Error("Could not load Razorpay Checkout. Please retry or use UPI.");
+            }
+            const orderRes = await fetch("/api/resources/order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ resourceId: resource.id }),
+            });
+            const orderData = (await orderRes.json()) as Record<string, unknown>;
+            if (!orderRes.ok) {
+                throw new Error(String(orderData.error || "Failed to initialize checkout."));
+            }
+            if (orderData.alreadyUnlocked) {
+                setAccessRefreshTick((t) => t + 1);
+                onUnlocked?.();
+                return;
+            }
+
+            const rzp = new window.Razorpay({
+                key: String(orderData.keyId),
+                amount: Number(orderData.amount),
+                currency: String(orderData.currency || "INR"),
+                name: paymentSettings?.payeeName || "Portfolio Resources",
+                description: resource.title,
+                order_id: String(orderData.orderId),
+                prefill: { email: userEmail || "" },
+                theme: { color: "#2563eb" },
+                handler: async (resp: Record<string, string>) => {
+                    const verifyRes = await fetch("/api/resources/verify", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            resourceId: resource.id,
+                            razorpay_order_id: resp.razorpay_order_id,
+                            razorpay_payment_id: resp.razorpay_payment_id,
+                            razorpay_signature: resp.razorpay_signature,
+                        }),
+                    });
+                    const verifyData = (await verifyRes.json()) as Record<string, unknown>;
+                    if (!verifyRes.ok) {
+                        setRefError(
+                            String(
+                                verifyData.error ||
+                                    "Payment captured; verification pending. Please refresh shortly."
+                            )
+                        );
+                        return;
+                    }
+                    setLoading(true);
+                    setAccessRefreshTick((t) => t + 1);
+                    onUnlocked?.();
+                },
+            });
+            rzp.open();
+        } catch (err) {
+            setRefError(err instanceof Error ? err.message : "Razorpay checkout failed.");
+        } finally {
+            setRazorpayBusy(false);
+        }
+    };
+
+    const previewImg = optimizeCloudinaryUrl(
+        errorState?.previewUrl || resource.previewUrl,
+        RESOURCE_PREVIEW_TRANSFORM
+    );
+    const previewExcerpt = errorState?.previewExcerpt || resource.previewExcerpt;
+
     if (typeof document === "undefined") return null;
 
     return createPortal(
@@ -279,7 +394,27 @@ export default function ResourceViewerModal({
 
                     {/* Auth Required */}
                     {!loading && errorState && (!isSignedIn || errorState.code === "AUTH_REQUIRED") && (
-                        <div className="py-10 px-4 text-center max-w-md mx-auto space-y-4">
+                        <div className="py-6 px-4 text-center max-w-lg mx-auto space-y-4">
+                            {(previewImg || previewExcerpt) && (
+                                <div className="text-left rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                                    <div className="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1.5 w-full">
+                                        <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                                        Free Preview Sample
+                                    </div>
+                                    {previewImg && (
+                                        <img
+                                            src={previewImg}
+                                            alt={`${resource.title} preview`}
+                                            className="w-full max-h-48 object-cover"
+                                        />
+                                    )}
+                                    {previewExcerpt && (
+                                        <p className="p-3 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                                            {previewExcerpt}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                             <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
                                 <Lock className="w-7 h-7" />
                             </div>
@@ -302,13 +437,62 @@ export default function ResourceViewerModal({
                         </div>
                     )}
 
-                    {/* Dynamic UPI Checkout Modal Body */}
+                    {/* Dual-Mode Checkout Modal Body (Manual UPI default; Razorpay behind flag) */}
                     {!loading && errorState?.code === "PURCHASE_REQUIRED" && isSignedIn && (
                         <div className="space-y-4">
+                            {(previewImg || previewExcerpt) && (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                                    <div className="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1.5 w-full">
+                                        <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                                        Free Preview Sample
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row">
+                                        {previewImg && (
+                                            <img
+                                                src={previewImg}
+                                                alt={`${resource.title} preview`}
+                                                className="w-full sm:w-44 h-32 object-cover flex-shrink-0"
+                                            />
+                                        )}
+                                        {previewExcerpt && (
+                                            <p className="p-3 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap flex-1">
+                                                {previewExcerpt}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                             {!paymentSettings ? (
                                 <div className="py-12 flex items-center justify-center gap-2 text-slate-500 text-sm">
                                     <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-                                    Loading UPI payment details...
+                                    Loading payment details...
+                                </div>
+                            ) : paymentSettings.paymentsMode === "razorpay" &&
+                              paymentSettings.razorpayEnabled ? (
+                                <div className="py-6 px-4 max-w-md mx-auto text-center space-y-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                                    <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mx-auto">
+                                        <CreditCard className="w-7 h-7" />
+                                    </div>
+                                    <div>
+                                        <div className="text-3xl font-extrabold text-slate-900">
+                                            ₹{resource.priceINR}
+                                        </div>
+                                        <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                                            Instant unlock via UPI, Card, or Netbanking. Receipt emailed automatically by Razorpay.
+                                        </p>
+                                    </div>
+                                    {refError && (
+                                        <p className="text-xs text-rose-600 font-medium">{refError}</p>
+                                    )}
+                                    <button
+                                        type="button"
+                                        disabled={razorpayBusy}
+                                        onClick={() => void handleRazorpayCheckout()}
+                                        className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:opacity-60 transition cursor-pointer shadow-sm"
+                                    >
+                                        {razorpayBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                                        Pay ₹{resource.priceINR} Securely
+                                    </button>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">

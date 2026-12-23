@@ -148,6 +148,11 @@ export type ResourceAccess = (typeof RESOURCE_ACCESS_TYPES)[number];
 export const PURCHASE_STATUSES = ["completed", "revoked", "pending"] as const;
 export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
 
+export const PAYMENT_PROVIDERS = ["manual", "razorpay"] as const;
+export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
+
+export type PaymentsMode = "manual" | "razorpay";
+
 export interface ResourceMediaDTO {
     url: string;
     publicId: string;
@@ -171,11 +176,26 @@ export interface ResourceItemDTO {
     media: ResourceMediaDTO;
     previewUrl: string;
     previewPublicId: string;
+    previewExcerpt: string;
+    purchaseCount: number;
     published: boolean;
     order: number;
     unlocked?: boolean;
     createdAt?: string;
     updatedAt?: string;
+}
+
+export interface FolderCountDTO {
+    folderPath: string;
+    count: number;
+}
+
+export interface ResourcesPageDTO {
+    items: ResourceItemDTO[];
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
 }
 
 export interface PaymentSettingsDTO {
@@ -199,6 +219,9 @@ export interface PurchaseDTO {
     amountINR: number;
     status: PurchaseStatus;
     paymentRef: string;
+    provider: PaymentProvider;
+    razorpayOrderId?: string;
+    razorpayPaymentId?: string;
     grantedByAdmin: boolean;
     createdAt?: string;
     updatedAt?: string;

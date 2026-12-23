@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { currentUser } from "@clerk/nextjs/server";
 import { FolderKanban, Cpu, Images, UserCircle2, Star, Database, Cloud, ArrowRight } from "lucide-react";
+import { isUserAuthorizedAdmin } from "@/lib/auth";
 import { getGalleryItems, getProjects, getSkills } from "@/lib/data";
 import { isMongoConfigured } from "@/lib/mongodb";
 import { ensureCloudinaryConfigured } from "@/lib/cloudinary";
@@ -7,6 +9,11 @@ import { ensureCloudinaryConfigured } from "@/lib/cloudinary";
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
+    const user = await currentUser();
+    if (!user || !isUserAuthorizedAdmin(user)) {
+        return null;
+    }
+
     const [projects, skills, gallery] = await Promise.all([
         getProjects(),
         getSkills(),

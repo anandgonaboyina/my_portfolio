@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import {
-    getResources,
+    getResourceFolderCounts,
+    getResourcesPage,
     getSiteProfile,
     getUserUnlockedResourceIds,
 } from "@/lib/data";
@@ -10,27 +11,39 @@ import ResourcesHub from "@/components/ResourcesHub";
 
 export const dynamic = "force-dynamic";
 
-export default async function ResourcesPage() {
+export default async function ResourcesPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ folder?: string; page?: string; tab?: string }>;
+}) {
+    const sp = await searchParams;
     const profile = await getSiteProfile();
     const { userId } = await auth();
     const user = userId ? await currentUser() : null;
     const isAdmin = user ? isUserAuthorizedAdmin(user) : false;
     const userEmail = user ? getPrimaryUserEmail(user) : "";
 
+    const initialFolder = (sp.folder || "").trim();
+    const initialPage = Math.max(Number(sp.page || 1) || 1, 1);
+    const initialTab =
+        sp.tab === "library" && Boolean(userId) ? "library" : "all";
+
     const unlockedIds = user
         ? await getUserUnlockedResourceIds(user.id, userEmail)
         : new Set<string>();
 
-    const resources = await getResources({
-        includeDrafts: false,
-        unlockedIds,
-        redactPaid: true,
-    });
-
-    // If admin visits while hidden, still let them preview
-    const effectiveResources = isAdmin
-        ? resources.map((r) => ({ ...r, unlocked: true }))
-        : resources;
+    // Lightweight initial load: folder counts via aggregation + only first page (12 items, no markdown/media bodies)
+    const [folderSummary, initialPageData] = await Promise.all([
+        getResourceFolderCounts({ includeDrafts: false }),
+        getResourcesPage({
+            folder: initialFolder,
+            access: initialTab === "library" ? "library" : "all",
+            page: initialPage,
+            limit: 12,
+            unlockedIds,
+            isAdmin,
+        }),
+    ]);
 
     return (
         <div className="relative min-h-screen bg-gray-50 overflow-x-clip pb-24">
@@ -47,7 +60,10 @@ export default async function ResourcesPage() {
 
                 <Suspense fallback={<div className="text-center py-12 text-sm text-gray-400">Loading resources...</div>}>
                     <ResourcesHub
-                        resources={effectiveResources}
+                        initialPage={initialPageData}
+                        folderCounts={folderSummary.folders}
+                        totalCount={folderSummary.total}
+                        initialFolder={initialFolder}
                         visibility={profile.resourcesVisibility || "hidden"}
                         isSignedIn={Boolean(userId)}
                         userEmail={userEmail}

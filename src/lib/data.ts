@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { connectDB, isMongoConfigured } from "@/lib/mongodb";
 import Project from "@/models/Project";
 import Skill from "@/models/Skill";
@@ -14,11 +15,16 @@ import {
 } from "@/lib/seed-data";
 import {
     RESOURCES_VISIBILITY_OPTIONS,
+    type FolderCountDTO,
     type GalleryItemDTO,
+    type PaymentProvider,
     type PaymentSettingsDTO,
     type ProjectDTO,
     type PurchaseDTO,
+    type ResourceAccess,
     type ResourceItemDTO,
+    type ResourceType,
+    type ResourcesPageDTO,
     type ResourcesVisibility,
     type SiteProfileDTO,
     type SkillDTO,
@@ -159,11 +165,12 @@ export function serializeSiteProfile(doc: Record<string, unknown>): SiteProfileD
 
 export function serializeResource(
     doc: Record<string, unknown>,
-    options?: { redactPaid?: boolean; unlocked?: boolean }
+    options?: { redactPaid?: boolean; unlocked?: boolean; compact?: boolean }
 ): ResourceItemDTO {
     const media = (doc.media || {}) as Record<string, unknown>;
     const access = doc.access === "paid" ? "paid" : "free";
-    const shouldRedact = Boolean(options?.redactPaid && access === "paid");
+    const isUnlocked = Boolean(options?.unlocked);
+    const shouldRedact = Boolean(options?.redactPaid && access === "paid" && !isUnlocked);
 
     return {
         id: String(doc._id),
@@ -177,7 +184,8 @@ export function serializeResource(
         priceINR: access === "free" ? 0 : Number(doc.priceINR ?? 0),
         allowDownload: Boolean(doc.allowDownload),
         tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [],
-        contentMarkdown: shouldRedact ? "" : String(doc.contentMarkdown || ""),
+        contentMarkdown:
+            shouldRedact || options?.compact ? "" : String(doc.contentMarkdown || ""),
         media: {
             url: shouldRedact ? "" : String(media.url || ""),
             publicId: shouldRedact ? "" : String(media.publicId || ""),
@@ -189,6 +197,8 @@ export function serializeResource(
         },
         previewUrl: String(doc.previewUrl || ""),
         previewPublicId: String(doc.previewPublicId || ""),
+        previewExcerpt: String(doc.previewExcerpt || ""),
+        purchaseCount: Number(doc.purchaseCount ?? 0),
         published: Boolean(doc.published),
         order: Number(doc.order ?? 0),
         unlocked: options?.unlocked,
@@ -212,23 +222,34 @@ export function serializePurchase(doc: Record<string, unknown>): PurchaseDTO {
         amountINR: Number(doc.amountINR ?? 0),
         status: (doc.status || "completed") as PurchaseDTO["status"],
         paymentRef: String(doc.paymentRef || ""),
+        provider: (doc.provider === "razorpay" ? "razorpay" : "manual") as PaymentProvider,
+        razorpayOrderId: doc.razorpayOrderId ? String(doc.razorpayOrderId) : undefined,
+        razorpayPaymentId: doc.razorpayPaymentId ? String(doc.razorpayPaymentId) : undefined,
         grantedByAdmin: Boolean(doc.grantedByAdmin),
         createdAt: doc.createdAt ? new Date(doc.createdAt as string).toISOString() : undefined,
         updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
     };
 }
 
+const fetchCachedSiteProfile = unstable_cache(
+    async (): Promise<SiteProfileDTO> => {
+        if (!isMongoConfigured()) return SEED_SITE_PROFILE;
+        try {
+            await connectDB();
+            const doc = await SiteProfile.findOne({ key: "primary" }).lean();
+            if (!doc) return SEED_SITE_PROFILE;
+            return serializeSiteProfile(doc as unknown as Record<string, unknown>);
+        } catch (err) {
+            console.error("[data] getSiteProfile failed, using seed fallback:", err);
+            return SEED_SITE_PROFILE;
+        }
+    },
+    ["site-profile"],
+    { tags: ["site-profile"], revalidate: 3600 }
+);
+
 export async function getSiteProfile(): Promise<SiteProfileDTO> {
-    if (!isMongoConfigured()) return SEED_SITE_PROFILE;
-    try {
-        await connectDB();
-        const doc = await SiteProfile.findOne({ key: "primary" }).lean();
-        if (!doc) return SEED_SITE_PROFILE;
-        return serializeSiteProfile(doc as unknown as Record<string, unknown>);
-    } catch (err) {
-        console.error("[data] getSiteProfile failed, using seed fallback:", err);
-        return SEED_SITE_PROFILE;
-    }
+    return fetchCachedSiteProfile();
 }
 
 export async function getSkills(): Promise<SkillDTO[]> {
@@ -323,6 +344,161 @@ export async function getUserUnlockedResourceIds(
     } catch (err) {
         console.error("[data] getUserUnlockedResourceIds failed:", err);
         return new Set();
+    }
+}
+
+export async function getResourceFolderCounts(options?: {
+    includeDrafts?: boolean;
+}): Promise<{ folders: FolderCountDTO[]; total: number }> {
+    if (!isMongoConfigured()) return { folders: [], total: 0 };
+    try {
+        await connectDB();
+        const matchStage = options?.includeDrafts ? {} : { published: true };
+        const rows = await ResourceItem.aggregate<{ _id: string; count: number }>([
+            { $match: matchStage },
+            {
+                $project: {
+                    effectiveFolder: {
+                        $cond: [
+                            { $gt: [{ $strLenCP: { $ifNull: ["$folderPath", ""] } }, 0] },
+                            "$folderPath",
+                            { $ifNull: ["$category", "General"] },
+                        ],
+                    },
+                },
+            },
+            { $group: { _id: "$effectiveFolder", count: { $sum: 1 } } },
+            { $sort: { _id: 1 } },
+        ]);
+
+        const folders = rows.map((r) => ({
+            folderPath: String(r._id || "General"),
+            count: Number(r.count || 0),
+        }));
+        const total = folders.reduce((acc, f) => acc + f.count, 0);
+        return { folders, total };
+    } catch (err) {
+        console.error("[data] getResourceFolderCounts failed:", err);
+        return { folders: [], total: 0 };
+    }
+}
+
+function escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function getResourcesPage(options?: {
+    folder?: string;
+    access?: "all" | ResourceAccess | "library";
+    type?: "all" | ResourceType;
+    q?: string;
+    sort?: "newest" | "price_asc" | "title";
+    page?: number;
+    limit?: number;
+    unlockedIds?: Set<string>;
+    isAdmin?: boolean;
+}): Promise<ResourcesPageDTO> {
+    const limit = Math.min(Math.max(Number(options?.limit ?? 12), 1), 48);
+    const page = Math.max(Number(options?.page ?? 1), 1);
+
+    if (!isMongoConfigured()) {
+        return { items: [], page, limit, total: 0, totalPages: 1 };
+    }
+
+    try {
+        await connectDB();
+        const clauses: Array<Record<string, unknown>> = [{ published: true }];
+
+        if (options?.access === "free" || options?.access === "paid") {
+            clauses.push({ access: options.access });
+        } else if (options?.access === "library") {
+            if (options?.isAdmin) {
+                // Admins can preview all items in library
+            } else {
+                const ids = Array.from(options?.unlockedIds || []);
+                if (ids.length === 0) {
+                    return { items: [], page, limit, total: 0, totalPages: 1 };
+                }
+                clauses.push({ _id: { $in: ids } });
+            }
+        }
+
+        if (options?.type && options.type !== "all") {
+            clauses.push({ type: options.type });
+        }
+
+        const folder = (options?.folder || "").trim().replace(/^\/+|\/+$/g, "");
+        if (folder) {
+            const safe = escapeRegex(folder);
+            clauses.push({
+                $or: [
+                    { folderPath: folder },
+                    { folderPath: { $regex: `^${safe}/` } },
+                    {
+                        $and: [
+                            { $or: [{ folderPath: "" }, { folderPath: { $exists: false } }] },
+                            { category: folder },
+                        ],
+                    },
+                ],
+            });
+        }
+
+        const q = (options?.q || "").trim();
+        if (q) {
+            const safeQ = escapeRegex(q);
+            clauses.push({
+                $or: [
+                    { title: { $regex: safeQ, $options: "i" } },
+                    { summary: { $regex: safeQ, $options: "i" } },
+                    { category: { $regex: safeQ, $options: "i" } },
+                    { folderPath: { $regex: safeQ, $options: "i" } },
+                    { tags: { $regex: safeQ, $options: "i" } },
+                ],
+            });
+        }
+
+        const filter = clauses.length === 1 ? clauses[0] : { $and: clauses };
+        let sortSpec: Record<string, 1 | -1> = { order: 1, createdAt: -1 };
+        if (options?.sort === "price_asc") {
+            sortSpec = { priceINR: 1, order: 1 };
+        } else if (options?.sort === "title") {
+            sortSpec = { title: 1 };
+        }
+
+        const [total, docs] = await Promise.all([
+            ResourceItem.countDocuments(filter),
+            ResourceItem.find(filter)
+                .select("-contentMarkdown -media")
+                .sort(sortSpec)
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+        ]);
+
+        const items = docs.map((d) => {
+            const id = String(d._id);
+            const unlocked =
+                Boolean(options?.isAdmin) ||
+                d.access === "free" ||
+                Boolean(options?.unlockedIds?.has(id));
+            return serializeResource(d as unknown as Record<string, unknown>, {
+                redactPaid: !options?.isAdmin,
+                unlocked,
+                compact: true,
+            });
+        });
+
+        return {
+            items,
+            page,
+            limit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / limit)),
+        };
+    } catch (err) {
+        console.error("[data] getResourcesPage failed:", err);
+        return { items: [], page, limit, total: 0, totalPages: 1 };
     }
 }
 

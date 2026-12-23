@@ -83,6 +83,8 @@ async function handleUpdate(
             media: raw.media ?? existing.media,
             previewUrl: raw.previewUrl ?? existing.previewUrl,
             previewPublicId: raw.previewPublicId ?? existing.previewPublicId,
+            previewExcerpt: raw.previewExcerpt ?? existing.previewExcerpt ?? "",
+            purchaseCount: raw.purchaseCount ?? existing.purchaseCount ?? 0,
             published: raw.published ?? existing.published,
             order: raw.order ?? existing.order,
         };
@@ -120,6 +122,8 @@ async function handleUpdate(
         existing.media = data.media;
         existing.previewUrl = data.previewUrl;
         existing.previewPublicId = newPreviewId;
+        existing.previewExcerpt = data.previewExcerpt;
+        existing.purchaseCount = data.purchaseCount;
         existing.published = data.published;
         existing.order = data.order;
         await existing.save();

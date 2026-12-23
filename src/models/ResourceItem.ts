@@ -22,6 +22,8 @@ export interface IResourceItem {
     media: ResourceMediaDTO;
     previewUrl: string;
     previewPublicId: string;
+    previewExcerpt: string;
+    purchaseCount: number;
     published: boolean;
     order: number;
     createdAt?: Date;
@@ -74,6 +76,8 @@ const ResourceItemSchema = new Schema<IResourceItem>(
         media: { type: ResourceMediaSchema, default: () => ({}) },
         previewUrl: { type: String, default: "", trim: true },
         previewPublicId: { type: String, default: "", trim: true },
+        previewExcerpt: { type: String, default: "", trim: true, maxlength: 1500 },
+        purchaseCount: { type: Number, default: 0, min: 0 },
         published: { type: Boolean, default: false, index: true },
         order: { type: Number, default: 0, index: true },
     },
@@ -83,7 +87,9 @@ const ResourceItemSchema = new Schema<IResourceItem>(
 // Ensure Next.js HMR does not reuse a cached schema missing newly added fields
 if (
     mongoose.models.ResourceItem &&
-    !mongoose.models.ResourceItem.schema.path("folderPath")
+    (!mongoose.models.ResourceItem.schema.path("folderPath") ||
+        !mongoose.models.ResourceItem.schema.path("purchaseCount") ||
+        !mongoose.models.ResourceItem.schema.path("previewExcerpt"))
 ) {
     delete mongoose.models.ResourceItem;
 }

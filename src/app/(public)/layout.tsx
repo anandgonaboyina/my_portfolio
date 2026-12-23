@@ -2,7 +2,7 @@ import TopNavbar from "@/components/TopNavbar";
 import PublicFooter from "@/components/PublicFooter";
 import { getSiteProfile } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function PublicLayout({
     children,

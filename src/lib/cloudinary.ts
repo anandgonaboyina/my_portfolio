@@ -4,6 +4,13 @@ import type {
     CloudinaryResourceType,
     MediaResourceType,
 } from "@/lib/types";
+export {
+    optimizeCloudinaryUrl,
+    HERO_BANNER_TRANSFORM,
+    HERO_AVATAR_TRANSFORM,
+    NAV_AVATAR_TRANSFORM,
+    RESOURCE_PREVIEW_TRANSFORM,
+} from "@/lib/cloudinary-url";
 
 let configured = false;
 

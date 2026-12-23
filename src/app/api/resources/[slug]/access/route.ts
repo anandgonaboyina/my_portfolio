@@ -66,6 +66,9 @@ export async function GET(
                     granted: false,
                     error: "Sign in with Google to verify access to this paid resource.",
                     code: "AUTH_REQUIRED",
+                    priceINR: resource.priceINR,
+                    previewUrl: resource.previewUrl || "",
+                    previewExcerpt: resource.previewExcerpt || "",
                 },
                 { status: 401 }
             );
@@ -90,6 +93,8 @@ export async function GET(
                         error: "You have not unlocked this resource yet.",
                         code: "PURCHASE_REQUIRED",
                         priceINR: resource.priceINR,
+                        previewUrl: resource.previewUrl || "",
+                        previewExcerpt: resource.previewExcerpt || "",
                     },
                     { status: 403 }
                 );

@@ -5,9 +5,14 @@ import TechStackSection from "@/components/TechStackSection";
 import BeyondCodeGallery from "@/components/BeyondCodeGallery";
 import { SocialIcon } from "@/components/SocialIcons";
 import { getGalleryItems, getProjects, getSiteProfile, getSkills } from "@/lib/data";
+import {
+    HERO_AVATAR_TRANSFORM,
+    HERO_BANNER_TRANSFORM,
+    optimizeCloudinaryUrl,
+} from "@/lib/cloudinary-url";
 import { BookOpen, FileText, MapPin } from "lucide-react";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function HomePage() {
     const [profile, skills, allProjects, galleryItems] = await Promise.all([
@@ -16,6 +21,15 @@ export default async function HomePage() {
         getProjects(),
         getGalleryItems(),
     ]);
+
+    const optimizedBannerUrl = optimizeCloudinaryUrl(
+        profile.heroBannerUrl,
+        HERO_BANNER_TRANSFORM
+    );
+    const optimizedAvatarUrl = optimizeCloudinaryUrl(
+        profile.avatarUrl || "/profile.jpeg",
+        HERO_AVATAR_TRANSFORM
+    );
 
     const featured = allProjects.filter((p) => p.featured);
     const homeProjects = (featured.length > 0 ? featured : allProjects).slice(0, 6);
@@ -30,13 +44,16 @@ export default async function HomePage() {
                 id="hero"
                 className="scroll-mt-20 relative overflow-hidden bg-white"
             >
-                {profile.heroBannerUrl && (
-                    <div
-                        className="hidden lg:block absolute inset-0 z-0 pointer-events-none bg-cover bg-center bg-no-repeat"
-                        style={{
-                            backgroundImage: `url("${profile.heroBannerUrl}")`,
-                        }}
-                    >
+                {optimizedBannerUrl && (
+                    <div className="hidden lg:block absolute inset-0 z-0 pointer-events-none overflow-hidden">
+                        <img
+                            src={optimizedBannerUrl}
+                            alt=""
+                            aria-hidden="true"
+                            fetchPriority="high"
+                            decoding="sync"
+                            className="w-full h-full object-cover object-center pointer-events-none select-none"
+                        />
                         {/* Targeted left-to-right dark gradient scrim strictly behind the hero text */}
                         <div
                             className="absolute inset-0"
@@ -301,8 +318,10 @@ export default async function HomePage() {
                             {/* Mobile: edge-to-edge frameless photo melting into #ffffff */}
                             <div className="lg:hidden relative w-full aspect-[4/3.6] sm:aspect-[16/10] overflow-hidden">
                                 <img
-                                    src={profile.avatarUrl || "/profile.jpeg"}
+                                    src={optimizedAvatarUrl}
                                     alt={`${profile.name} Profile`}
+                                    fetchPriority="high"
+                                    decoding="sync"
                                     className="w-full h-full object-cover object-[50%_20%]"
                                 />
                                 {/* Top feather into navbar */}
@@ -316,8 +335,10 @@ export default async function HomePage() {
                                 <div className="absolute inset-0 rounded-full border-2 border-blue-400/50 avatar-ring" />
                                 <div className="absolute inset-3.5 rounded-full overflow-hidden border-4 border-white shadow-2xl avatar-pulse bg-slate-100">
                                     <img
-                                        src={profile.avatarUrl || "/profile.jpeg"}
+                                        src={optimizedAvatarUrl}
                                         alt={`${profile.name} Profile`}
+                                        fetchPriority="high"
+                                        decoding="sync"
                                         className="w-full h-full object-cover"
                                     />
                                 </div>

@@ -4,15 +4,26 @@ import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
 import { paymentSettingsSchema } from "@/lib/validation";
 import { getPaymentSettings, serializePaymentSettings } from "@/lib/data";
+import { getPaymentsMode, getRazorpayPublicKeyId, isRazorpayConfigured } from "@/lib/payments";
 import PaymentSettings from "@/models/PaymentSettings";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
     const settings = await getPaymentSettings();
-    return NextResponse.json(settings, {
-        headers: { "Cache-Control": "no-store, max-age=0" },
-    });
+    const paymentsMode = getPaymentsMode();
+    return NextResponse.json(
+        {
+            ...settings,
+            paymentsMode,
+            razorpayEnabled: paymentsMode === "razorpay" && isRazorpayConfigured(),
+            razorpayKeyId:
+                paymentsMode === "razorpay" ? getRazorpayPublicKeyId() : "",
+        },
+        {
+            headers: { "Cache-Control": "no-store, max-age=0" },
+        }
+    );
 }
 
 export async function PUT(req: Request) {

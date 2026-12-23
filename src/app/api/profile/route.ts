@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
@@ -69,6 +69,7 @@ export async function PUT(req: Request) {
             await destroyCloudinaryMedia({ publicId: oldBannerPublicId, resourceType: "image" });
         }
 
+        revalidateTag("site-profile", { expire: 0 });
         revalidatePath("/", "layout");
         revalidatePath("/projects");
         revalidatePath("/resources");
@@ -121,6 +122,7 @@ export async function PATCH(req: Request) {
         }
 
         const fresh = await SiteProfile.collection.findOne({ key: "primary" });
+        revalidateTag("site-profile", { expire: 0 });
         revalidatePath("/", "layout");
         revalidatePath("/resources");
 

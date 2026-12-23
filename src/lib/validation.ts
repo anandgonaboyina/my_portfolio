@@ -255,6 +255,8 @@ export const resourcePayloadSchema = z.object({
     }),
     previewUrl: optionalUrl,
     previewPublicId: z.string().trim().default(""),
+    previewExcerpt: z.string().trim().max(1500).default(""),
+    purchaseCount: z.number().int().min(0).default(0),
     published: z.boolean().default(false),
     order: z.number().int().default(0),
 });
@@ -280,6 +282,8 @@ export const resourceImportSchema = z.object({
     allowDownload: z.boolean().default(false),
     tags: z.array(z.string().trim().min(1)).default([]),
     contentMarkdown: z.string().default(""),
+    previewExcerpt: z.string().trim().max(1500).default(""),
+    purchaseCount: z.number().int().min(0).optional(),
     published: z.boolean().default(false),
     order: z.number().int().default(0),
 });

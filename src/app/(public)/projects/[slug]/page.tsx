@@ -29,9 +29,12 @@ export default async function ProjectCaseStudy({
         notFound();
     }
 
-    const structuredSections = [
+    const problemSolutionSections = [
         { key: "problem", title: "Problem", content: project.caseStudy?.problem, icon: Target, accent: "text-rose-600 bg-rose-50" },
         { key: "solution", title: "Solution", content: project.caseStudy?.solution, icon: Lightbulb, accent: "text-amber-600 bg-amber-50" },
+    ].filter((s) => Boolean(s.content && s.content.trim()));
+
+    const fullWidthSections = [
         { key: "architecture", title: "Architecture & Stack", content: project.caseStudy?.architecture, icon: Layers, accent: "text-blue-600 bg-blue-50" },
         { key: "challenges", title: "Challenges", content: project.caseStudy?.challenges, icon: AlertTriangle, accent: "text-purple-600 bg-purple-50" },
         { key: "outcomes", title: "Outcomes", content: project.caseStudy?.outcomes, icon: Trophy, accent: "text-emerald-600 bg-emerald-50" },
@@ -41,9 +44,9 @@ export default async function ProjectCaseStudy({
 
     return (
         <div className="bg-gray-50 min-h-screen text-gray-900 pb-14 overflow-x-clip">
-            {/* Compact Header: inline badges & buttons on both mobile and desktop */}
-            <header className="bg-white border-b border-gray-200 py-5 sm:py-7 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-7xl mx-auto space-y-3">
+            {/* Compact Header: full desktop width with inline badges & buttons */}
+            <header className="bg-white border-b border-gray-200 py-5 sm:py-7">
+                <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                             <Link
@@ -115,34 +118,34 @@ export default async function ProjectCaseStudy({
                 </div>
             </header>
 
-            {/* Side-by-Side Desktop Body: Left Media Viewer (sticky) + Right Compact Case Study */}
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 sm:mt-8">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-                    {/* Left Column: Media */}
+            {/* Full-Width Side-by-Side Desktop Body: Left Sticky Media + Right Expanded Case Study */}
+            <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 mt-6 sm:mt-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-10 items-start">
+                    {/* Left Column: Sticky Media pinned to the left */}
                     {project.media && project.media.length > 0 && (
-                        <div className="lg:col-span-5 lg:sticky lg:top-20">
+                        <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-24">
                             <ProjectMediaViewer media={project.media} projectTitle={project.title} />
                         </div>
                     )}
 
-                    {/* Right Column: Structured Case Study */}
+                    {/* Right Column: Case Study content taking full remaining width */}
                     <div
                         className={`${
                             project.media && project.media.length > 0
-                                ? "lg:col-span-7"
+                                ? "lg:col-span-8 xl:col-span-8"
                                 : "lg:col-span-12"
-                        } space-y-3 sm:space-y-4`}
+                        } space-y-6`}
                     >
-                        {structuredSections.length > 0 && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                                {structuredSections.map((sec) => {
+                        {problemSolutionSections.length > 0 && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {problemSolutionSections.map((sec) => {
                                     const Icon = sec.icon;
-                                    const isWide = sec.key === "architecture";
+                                    const isOnlyOne = problemSolutionSections.length === 1;
                                     return (
                                         <section
                                             key={sec.key}
-                                            className={`bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 shadow-sm space-y-2 ${
-                                                isWide ? "sm:col-span-2" : ""
+                                            className={`bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-2.5 ${
+                                                isOnlyOne ? "md:col-span-2" : ""
                                             }`}
                                         >
                                             <div className="flex items-center gap-2.5">
@@ -164,8 +167,32 @@ export default async function ProjectCaseStudy({
                             </div>
                         )}
 
+                        {fullWidthSections.map((sec) => {
+                            const Icon = sec.icon;
+                            return (
+                                <section
+                                    key={sec.key}
+                                    className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm space-y-2.5"
+                                >
+                                    <div className="flex items-center gap-2.5">
+                                        <span
+                                            className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${sec.accent}`}
+                                        >
+                                            <Icon className="w-4 h-4" />
+                                        </span>
+                                        <h2 className="text-sm sm:text-base font-bold text-gray-900">
+                                            {sec.title}
+                                        </h2>
+                                    </div>
+                                    <p className="text-gray-700 leading-relaxed whitespace-pre-wrap text-xs sm:text-sm">
+                                        {sec.content}
+                                    </p>
+                                </section>
+                            );
+                        })}
+
                         {markdownBody && (
-                            <article className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-sm">
+                            <article className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-7 shadow-sm">
                                 <h2 className="text-lg sm:text-xl font-bold mb-4 text-gray-900 border-l-4 border-blue-600 pl-3">
                                     Technical Deep Dive
                                 </h2>

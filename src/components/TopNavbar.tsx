@@ -9,8 +9,12 @@ import {
     FolderKanban,
     Home,
     Images,
-    ShieldCheck,
+    Lock,
 } from "lucide-react";
+import {
+    NAV_AVATAR_TRANSFORM,
+    optimizeCloudinaryUrl,
+} from "@/lib/cloudinary-url";
 import type { ResourcesVisibility } from "@/lib/types";
 
 const SECTION_LINKS = [
@@ -115,7 +119,7 @@ export default function TopNavbar({
                     className="flex items-center gap-2.5 min-w-0 group"
                 >
                     <img
-                        src={avatarUrl || "/profile.jpeg"}
+                        src={optimizeCloudinaryUrl(avatarUrl || "/profile.jpeg", NAV_AVATAR_TRANSFORM)}
                         alt={brandName}
                         className="w-8 h-8 rounded-full object-cover border-2 border-blue-500/40 shadow-sm flex-shrink-0"
                     />
@@ -175,18 +179,6 @@ export default function TopNavbar({
                 </nav>
 
                 <div className="flex items-center gap-2 flex-shrink-0">
-                    <Link
-                        href="/management"
-                        title="Owner Portal"
-                        aria-label="Owner Portal"
-                        className={`inline-flex items-center justify-center w-9 h-9 rounded-full border transition ${
-                            pathname.startsWith("/management")
-                                ? "bg-slate-900 text-white border-slate-900"
-                                : "bg-white text-slate-600 border-slate-200 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50"
-                        }`}
-                    >
-                        <ShieldCheck className="w-4 h-4" />
-                    </Link>
                     {email && (
                         <a
                             href={`mailto:${email}`}
@@ -195,6 +187,16 @@ export default function TopNavbar({
                             Hire Me
                         </a>
                     )}
+                    <Link
+                        href="/admin"
+                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm transition whitespace-nowrap ${
+                            pathname.startsWith("/admin")
+                                ? "border-slate-900 bg-slate-900 text-white"
+                                : "border-slate-200 bg-white/90 text-slate-700 hover:border-slate-300 hover:text-slate-900"
+                        }`}
+                    >
+                        Admin
+                    </Link>
                 </div>
             </div>
 
@@ -247,15 +249,15 @@ export default function TopNavbar({
                     )}
 
                     <Link
-                        href="/management"
-                        aria-label="Owner Portal"
+                        href="/admin"
+                        aria-label="Admin Workspace"
                         className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full transition-all ${
-                            pathname.startsWith("/management")
+                            pathname.startsWith("/admin")
                                 ? "bg-slate-900 text-white shadow-sm"
                                 : "text-slate-600 active:bg-slate-100"
                         }`}
                     >
-                        <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" />
+                        <Lock className="w-3.5 h-3.5 flex-shrink-0" />
                         <span className="text-[9px] font-bold leading-none truncate">Admin</span>
                     </Link>
                 </nav>

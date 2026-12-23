@@ -68,6 +68,8 @@ type ResourceForm = {
     };
     previewUrl: string;
     previewPublicId: string;
+    previewExcerpt: string;
+    purchaseCount: number;
     published: boolean;
     order: number;
 };
@@ -92,6 +94,8 @@ const EMPTY_FORM: ResourceForm = {
     },
     previewUrl: "",
     previewPublicId: "",
+    previewExcerpt: "",
+    purchaseCount: 0,
     published: false,
     order: 0,
 };
@@ -309,6 +313,8 @@ export default function AdminResourcesPage() {
             media: item.media || EMPTY_FORM.media,
             previewUrl: item.previewUrl || "",
             previewPublicId: item.previewPublicId || "",
+            previewExcerpt: item.previewExcerpt || "",
+            purchaseCount: item.purchaseCount ?? 0,
             published: Boolean(item.published),
             order: item.order ?? 0,
         });
@@ -400,6 +406,8 @@ export default function AdminResourcesPage() {
                 media: form.media,
                 previewUrl: form.previewUrl,
                 previewPublicId: form.previewPublicId,
+                previewExcerpt: form.previewExcerpt.trim(),
+                purchaseCount: Math.max(0, Number(form.purchaseCount) || 0),
                 published: form.published,
                 order: Number(form.order) || 0,
             };
@@ -951,6 +959,47 @@ export default function AdminResourcesPage() {
                                 </label>
                             </div>
                         </div>
+
+                        <CollapsibleSection
+                            title="Preview Sample Excerpt & Social Proof"
+                            subtitle="Optional free sample shown on locked paid items, plus purchase count"
+                            defaultOpen={Boolean(form.previewExcerpt || form.purchaseCount > 0)}
+                        >
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                        Free Preview Excerpt (shown before buying)
+                                    </label>
+                                    <textarea
+                                        rows={3}
+                                        maxLength={1500}
+                                        value={form.previewExcerpt}
+                                        onChange={(e) =>
+                                            setForm({ ...form, previewExcerpt: e.target.value })
+                                        }
+                                        placeholder="Short teaser or table of contents users can inspect before unlocking..."
+                                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                                    />
+                                </div>
+                                <div className="max-w-xs">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                        Purchase Count (public badge shows at 5+)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={form.purchaseCount}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                purchaseCount: Math.max(0, Number(e.target.value) || 0),
+                                            })
+                                        }
+                                        className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                                    />
+                                </div>
+                            </div>
+                        </CollapsibleSection>
 
                         <CollapsibleSection
                             title="Inline Markdown / Notes / Script"
