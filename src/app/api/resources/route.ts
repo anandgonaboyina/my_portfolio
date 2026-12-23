@@ -6,7 +6,7 @@ import {
     getResourceFolderCounts,
     getResources,
     getResourcesPage,
-    getUserUnlockedResourceIds,
+    getUserAccessState,
     serializeResource,
 } from "@/lib/data";
 import { resourcePayloadSchema, slugify } from "@/lib/validation";
@@ -22,6 +22,7 @@ export async function GET(req: Request) {
 
         let isAdmin = false;
         let unlockedIds = new Set<string>();
+        let hasAllAccess = false;
 
         const { userId } = await auth();
         if (userId) {
@@ -29,7 +30,9 @@ export async function GET(req: Request) {
             if (user) {
                 isAdmin = isUserAuthorizedAdmin(user);
                 const email = getPrimaryUserEmail(user);
-                unlockedIds = await getUserUnlockedResourceIds(user.id, email);
+                const state = await getUserAccessState(user.id, email);
+                unlockedIds = state.unlockedIds;
+                hasAllAccess = Boolean(state.allAccess?.active);
             }
         }
 
@@ -75,6 +78,7 @@ export async function GET(req: Request) {
                 page: Number(pageParam || 1),
                 limit: Number(searchParams.get("limit") || 12),
                 unlockedIds,
+                hasAllAccess,
                 isAdmin,
             });
             return NextResponse.json(pageData);

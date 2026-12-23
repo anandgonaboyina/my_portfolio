@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail, isUserAuthorizedAdmin } from "@/lib/auth";
+import { getUserAccessState } from "@/lib/data";
 import { generateSignedMediaUrl } from "@/lib/cloudinary";
 import ResourceItem from "@/models/ResourceItem";
 import Purchase from "@/models/Purchase";
@@ -74,36 +75,51 @@ export async function GET(
             );
         }
 
-        // 3. Verify active Purchase (or allow admin preview)
+        // 3. Verify active Purchase or All-Access Pass (or allow admin preview)
         if (!isAdmin) {
             const email = getPrimaryUserEmail(user).toLowerCase();
-            const clauses: Array<Record<string, unknown>> = [{ clerkUserId: user.id }];
-            if (email) clauses.push({ userEmail: email });
+            const accessState = await getUserAccessState(user.id, email);
+            const hasActiveAllAccess = Boolean(accessState.allAccess?.active);
 
-            const purchase = await Purchase.findOne({
-                resourceId: resource._id,
-                status: "completed",
-                $or: clauses,
-            });
+            if (!hasActiveAllAccess) {
+                const clauses: Array<Record<string, unknown>> = [{ clerkUserId: user.id }];
+                if (email) clauses.push({ userEmail: email });
+                const now = new Date();
 
-            if (!purchase) {
-                return NextResponse.json(
-                    {
-                        granted: false,
-                        error: "You have not unlocked this resource yet.",
-                        code: "PURCHASE_REQUIRED",
-                        priceINR: resource.priceINR,
-                        previewUrl: resource.previewUrl || "",
-                        previewExcerpt: resource.previewExcerpt || "",
-                    },
-                    { status: 403 }
-                );
-            }
+                const purchase = await Purchase.findOne({
+                    resourceId: resource._id,
+                    status: "completed",
+                    $and: [
+                        { $or: clauses },
+                        {
+                            $or: [
+                                { expiresAt: null },
+                                { expiresAt: { $exists: false } },
+                                { expiresAt: { $gt: now } },
+                            ],
+                        },
+                    ],
+                });
 
-            // Auto-bind clerkUserId if this purchase was pre-granted by admin email
-            if (!purchase.clerkUserId) {
-                purchase.clerkUserId = user.id;
-                await purchase.save();
+                if (!purchase) {
+                    return NextResponse.json(
+                        {
+                            granted: false,
+                            error: "You have not unlocked this resource yet.",
+                            code: "PURCHASE_REQUIRED",
+                            priceINR: resource.priceINR,
+                            previewUrl: resource.previewUrl || "",
+                            previewExcerpt: resource.previewExcerpt || "",
+                        },
+                        { status: 403 }
+                    );
+                }
+
+                // Auto-bind clerkUserId if this purchase was pre-granted by admin email
+                if (!purchase.clerkUserId) {
+                    purchase.clerkUserId = user.id;
+                    await purchase.save();
+                }
             }
         }
 

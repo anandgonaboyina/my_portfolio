@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
-import type { PaymentsMode } from "@/lib/types";
+import type { PaymentsMode, PurchaseScope } from "@/lib/types";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
@@ -73,8 +73,12 @@ export function verifyRazorpayWebhookSignature(
 export async function createRazorpayOrder(params: {
     amountINR: number;
     receipt: string;
-    resourceId: string;
-    resourceSlug: string;
+    scope?: PurchaseScope;
+    resourceId?: string;
+    resourceSlug?: string;
+    planId?: string;
+    planName?: string;
+    durationDays?: number | null;
     userId: string;
     userEmail: string;
 }): Promise<{ id: string; amount: number; currency: string; keyId: string }> {
@@ -105,8 +109,15 @@ export async function createRazorpayOrder(params: {
             // Namespaced notes prevent cross-app collisions when reusing merchant account with GrindBoard
             notes: {
                 app: PORTFOLIO_RAZORPAY_APP_TAG,
-                resourceId: params.resourceId,
-                resourceSlug: params.resourceSlug,
+                scope: params.scope || "single",
+                resourceId: params.resourceId || "",
+                resourceSlug: params.resourceSlug || "",
+                planId: params.planId || "",
+                planName: params.planName || "",
+                durationDays:
+                    params.durationDays === null || params.durationDays === undefined
+                        ? ""
+                        : String(params.durationDays),
                 userId: params.userId,
                 buyerEmail: params.userEmail,
             },
@@ -130,12 +141,14 @@ export async function createRazorpayOrder(params: {
 }
 
 /**
- * Idempotent fulfillment for verified Razorpay payments (safe across client callback + webhook races).
- * Uses unique partial indexes on razorpayOrderId/razorpayPaymentId and increments purchaseCount
- * atomically ONLY the first time a purchase transitions to "completed".
+ * Idempotent fulfillment for verified Razorpay payments (single resource OR All-Access Pass).
  */
 export async function fulfillRazorpayPurchase(params: {
-    resourceId: string;
+    scope?: PurchaseScope;
+    resourceId?: string;
+    planId?: string;
+    planName?: string;
+    durationDays?: number | null;
     clerkUserId: string;
     userEmail: string;
     razorpayOrderId: string;
@@ -144,9 +157,15 @@ export async function fulfillRazorpayPurchase(params: {
 }): Promise<{ alreadyFulfilled: boolean; purchaseId: string }> {
     await connectDB();
 
-    if (!mongoose.Types.ObjectId.isValid(params.resourceId)) {
+    const scope: PurchaseScope = params.scope === "all_access" ? "all_access" : "single";
+    if (scope === "single" && (!params.resourceId || !mongoose.Types.ObjectId.isValid(params.resourceId))) {
         throw new Error("Invalid resourceId in payment payload.");
     }
+
+    const expiresAt =
+        scope === "all_access" && params.durationDays && params.durationDays > 0
+            ? new Date(Date.now() + params.durationDays * 86400000)
+            : null;
 
     const existing = await Purchase.findOne({
         $or: [
@@ -163,13 +182,18 @@ export async function fulfillRazorpayPurchase(params: {
         existing.razorpayPaymentId = params.razorpayPaymentId;
         existing.paymentRef = params.razorpayPaymentId;
         existing.provider = "razorpay";
+        if (scope === "all_access" && expiresAt) {
+            existing.expiresAt = expiresAt;
+        }
         if (!existing.clerkUserId && params.clerkUserId) existing.clerkUserId = params.clerkUserId;
         if (!existing.userEmail && params.userEmail) existing.userEmail = params.userEmail.toLowerCase();
         await existing.save();
 
-        await ResourceItem.findByIdAndUpdate(params.resourceId, {
-            $inc: { purchaseCount: 1 },
-        });
+        if (scope === "single" && params.resourceId) {
+            await ResourceItem.findByIdAndUpdate(params.resourceId, {
+                $inc: { purchaseCount: 1 },
+            });
+        }
 
         // Optional future custom unlock email hook (Razorpay sends standard receipts automatically when live):
         // await sendBrevoUnlockEmail({ to: existing.userEmail, resourceId: params.resourceId });
@@ -181,26 +205,34 @@ export async function fulfillRazorpayPurchase(params: {
         const created = await Purchase.create({
             clerkUserId: params.clerkUserId,
             userEmail: params.userEmail.toLowerCase(),
-            resourceId: new mongoose.Types.ObjectId(params.resourceId),
+            scope,
+            resourceId:
+                scope === "single" && params.resourceId
+                    ? new mongoose.Types.ObjectId(params.resourceId)
+                    : null,
+            planId: scope === "all_access" ? params.planId || "" : "",
+            planName: scope === "all_access" ? params.planName || "All-Access Pass" : "",
             amountINR: params.amountINR,
             status: "completed",
             provider: "razorpay",
             razorpayOrderId: params.razorpayOrderId,
             razorpayPaymentId: params.razorpayPaymentId,
             paymentRef: params.razorpayPaymentId,
+            expiresAt,
             grantedByAdmin: false,
         });
 
-        await ResourceItem.findByIdAndUpdate(params.resourceId, {
-            $inc: { purchaseCount: 1 },
-        });
+        if (scope === "single" && params.resourceId) {
+            await ResourceItem.findByIdAndUpdate(params.resourceId, {
+                $inc: { purchaseCount: 1 },
+            });
+        }
 
         // Optional future custom unlock email hook (Brevo):
         // await sendBrevoUnlockEmail({ to: params.userEmail, resourceId: params.resourceId });
 
         return { alreadyFulfilled: false, purchaseId: String(created._id) };
     } catch (err: unknown) {
-        // Concurrent callback + webhook race hit the unique index -> treat cleanly as already fulfilled
         if (
             typeof err === "object" &&
             err !== null &&

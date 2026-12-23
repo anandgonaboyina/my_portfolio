@@ -34,3 +34,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### Production Environment Checklist (`.env` / Vercel Env Vars)
+- **Clerk Auth (Production):** Swap development keys (`pk_test_...` / `sk_test_...`) for **production Clerk keys** (`pk_live_...` / `sk_live_...`) on your live Vercel deployment so auth widgets and Turnstile verification run cleanly without development-instance limits.
+- **Admin Guard:** `ADMIN_EMAIL` (comma-separated owner emails) or `ADMIN_USER_ID`.
+- **Database & Media:** `MONGODB_URI`, `MONGODB_DB_NAME=my_portfolio`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+- **Payments (Dual-Mode):** Keep `PAYMENTS_MODE=manual` active while KYC is pending. When ready to switch to automated checkout, set `PAYMENTS_MODE=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` (webhook endpoint: `/api/webhooks/razorpay`).

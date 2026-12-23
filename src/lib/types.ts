@@ -145,13 +145,32 @@ export type ResourceType = (typeof RESOURCE_TYPES)[number];
 export const RESOURCE_ACCESS_TYPES = ["free", "paid"] as const;
 export type ResourceAccess = (typeof RESOURCE_ACCESS_TYPES)[number];
 
-export const PURCHASE_STATUSES = ["completed", "revoked", "pending"] as const;
+export const PURCHASE_STATUSES = ["completed", "revoked", "pending", "rejected"] as const;
 export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+
+export const PURCHASE_SCOPES = ["single", "all_access"] as const;
+export type PurchaseScope = (typeof PURCHASE_SCOPES)[number];
 
 export const PAYMENT_PROVIDERS = ["manual", "razorpay"] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 
 export type PaymentsMode = "manual" | "razorpay";
+
+export interface AccessPlanDTO {
+    id: string;
+    name: string;
+    description: string;
+    priceINR: number;
+    durationDays: number | null; // null = Lifetime
+    active: boolean;
+}
+
+export interface ActiveAllAccessDTO {
+    active: boolean;
+    planName: string;
+    expiresAt: string | null; // null = Lifetime
+    daysLeft: number | null;
+}
 
 export interface ResourceMediaDTO {
     url: string;
@@ -212,6 +231,7 @@ export interface PaymentSettingsDTO {
     adminEmail: string;
     linkedinUrl: string;
     paymentInstructions: string;
+    allAccessPlans: AccessPlanDTO[];
     updatedAt?: string;
 }
 
@@ -219,16 +239,57 @@ export interface PurchaseDTO {
     id: string;
     clerkUserId: string;
     userEmail: string;
+    scope: PurchaseScope;
     resourceId: string;
     resourceTitle?: string;
     resourceSlug?: string;
+    resourceType?: ResourceType;
+    planId?: string;
+    planName?: string;
     amountINR: number;
     status: PurchaseStatus;
     paymentRef: string;
     provider: PaymentProvider;
     razorpayOrderId?: string;
     razorpayPaymentId?: string;
+    expiresAt?: string | null;
+    adminNote?: string;
     grantedByAdmin: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export const TOOLBOX_CATEGORIES = [
+    "AutoHotkey Scripts",
+    "Chrome Extensions",
+    "Dev Modules",
+    "ESP32 & Hardware",
+    "Workflows",
+] as const;
+
+export type ToolboxCategory = (typeof TOOLBOX_CATEGORIES)[number];
+
+export const TOOLBOX_ORIGINS = [
+    "Built by Me",
+    "Explored / Recommended",
+] as const;
+
+export type ToolboxOrigin = (typeof TOOLBOX_ORIGINS)[number];
+
+export interface ToolboxItemDTO {
+    id: string;
+    title: string;
+    slug: string;
+    category: ToolboxCategory;
+    origin: ToolboxOrigin;
+    summary: string;
+    codeSnippet: string;
+    repoUrl: string;
+    downloadUrl: string;
+    externalUrl: string;
+    tags: string[];
+    pinned: boolean;
+    order: number;
     createdAt?: string;
     updatedAt?: string;
 }

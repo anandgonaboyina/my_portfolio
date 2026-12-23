@@ -56,14 +56,18 @@ export async function POST(req: Request) {
             return NextResponse.json({ ok: true, ignored: true, reason: "foreign_app" });
         }
 
+        const scope = notes.scope === "all_access" ? "all_access" : "single";
         const resourceId = notes.resourceId || "";
+        const planId = notes.planId || "";
+        const planName = notes.planName || "";
+        const durationDays = notes.durationDays ? Number(notes.durationDays) : null;
         const clerkUserId = notes.userId || "";
         const userEmail = (notes.buyerEmail || paymentEntity?.email || "").toLowerCase();
         const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || "";
         const razorpayPaymentId = paymentEntity?.id || "";
         const amountPaise = Number(paymentEntity?.amount ?? orderEntity?.amount ?? 0);
 
-        if (!resourceId || !razorpayOrderId || !razorpayPaymentId) {
+        if ((scope === "single" && !resourceId) || !razorpayOrderId || !razorpayPaymentId) {
             return NextResponse.json(
                 { ok: false, error: "Missing required notes or payment identifiers." },
                 { status: 400 }
@@ -71,7 +75,11 @@ export async function POST(req: Request) {
         }
 
         const result = await fulfillRazorpayPurchase({
+            scope,
             resourceId,
+            planId,
+            planName,
+            durationDays,
             clerkUserId,
             userEmail,
             razorpayOrderId,

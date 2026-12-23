@@ -4,7 +4,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail } from "@/lib/auth";
 import { purchaseRequestSchema } from "@/lib/validation";
-import { serializePurchase } from "@/lib/data";
+import { getPaymentSettings, serializePurchase } from "@/lib/data";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
@@ -32,20 +32,73 @@ export async function POST(req: Request) {
             );
         }
 
-        if (!mongoose.Types.ObjectId.isValid(parsed.data.resourceId)) {
+        await connectDB();
+        const email = getPrimaryUserEmail(user).toLowerCase();
+        const { scope } = parsed.data;
+
+        if (scope === "all_access") {
+            const settings = await getPaymentSettings();
+            const plan = settings.allAccessPlans.find(
+                (p) => p.id === parsed.data.planId && p.active
+            );
+            if (!plan) {
+                return NextResponse.json(
+                    { error: "Selected All-Access plan is unavailable." },
+                    { status: 404 }
+                );
+            }
+
+            const existing = await Purchase.findOne({
+                scope: "all_access",
+                planId: plan.id,
+                $or: [{ clerkUserId: user.id }, ...(email ? [{ userEmail: email }] : [])],
+                status: "pending",
+            });
+
+            if (existing) {
+                if (parsed.data.paymentRef) {
+                    existing.paymentRef = parsed.data.paymentRef;
+                    await existing.save();
+                }
+                return NextResponse.json(
+                    serializePurchase(existing.toObject() as unknown as Record<string, unknown>),
+                    { status: 200 }
+                );
+            }
+
+            const created = await Purchase.create({
+                clerkUserId: user.id,
+                userEmail: email,
+                scope: "all_access",
+                resourceId: null,
+                planId: plan.id,
+                planName: plan.name,
+                amountINR: plan.priceINR || 0,
+                status: "pending",
+                provider: "manual",
+                paymentRef: parsed.data.paymentRef || "awaiting-verification",
+                expiresAt: null,
+                grantedByAdmin: false,
+            });
+
+            return NextResponse.json(
+                serializePurchase(created.toObject() as unknown as Record<string, unknown>),
+                { status: 201 }
+            );
+        }
+
+        // Single resource request
+        if (!parsed.data.resourceId || !mongoose.Types.ObjectId.isValid(parsed.data.resourceId)) {
             return NextResponse.json({ error: "Invalid resource ID." }, { status: 400 });
         }
 
-        await connectDB();
         const resource = await ResourceItem.findById(parsed.data.resourceId);
         if (!resource) {
             return NextResponse.json({ error: "Resource not found." }, { status: 404 });
         }
 
-        const email = getPrimaryUserEmail(user).toLowerCase();
-
-        // Check if already unlocked or pending
         const existing = await Purchase.findOne({
+            scope: { $ne: "all_access" },
             resourceId: resource._id,
             $or: [{ clerkUserId: user.id }, ...(email ? [{ userEmail: email }] : [])],
             status: { $in: ["completed", "pending"] },
@@ -58,13 +111,12 @@ export async function POST(req: Request) {
                     { status: 200 }
                 );
             }
-            // Update UTR reference on existing pending request
             if (parsed.data.paymentRef) {
                 existing.paymentRef = parsed.data.paymentRef;
                 await existing.save();
             }
             const populated = await Purchase.findById(existing._id)
-                .populate("resourceId", "title slug")
+                .populate("resourceId", "title slug type")
                 .lean();
             return NextResponse.json(
                 serializePurchase(populated as unknown as Record<string, unknown>),
@@ -75,15 +127,17 @@ export async function POST(req: Request) {
         const created = await Purchase.create({
             clerkUserId: user.id,
             userEmail: email,
+            scope: "single",
             resourceId: resource._id,
             amountINR: resource.priceINR || 0,
             status: "pending",
+            provider: "manual",
             paymentRef: parsed.data.paymentRef || "awaiting-verification",
             grantedByAdmin: false,
         });
 
         const populated = await Purchase.findById(created._id)
-            .populate("resourceId", "title slug")
+            .populate("resourceId", "title slug type")
             .lean();
 
         return NextResponse.json(

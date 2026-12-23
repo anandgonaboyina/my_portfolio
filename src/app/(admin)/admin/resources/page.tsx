@@ -21,6 +21,7 @@ import {
     Trash2,
     UploadCloud,
     Wallet,
+    Wrench,
     X,
     Code2,
     StickyNote,
@@ -29,10 +30,12 @@ import {
 } from "lucide-react";
 import {
     RESOURCE_TYPES,
+    type AccessPlanDTO,
     type CloudinaryDeliveryType,
     type CloudinaryResourceType,
     type PaymentSettingsDTO,
     type PurchaseDTO,
+    type PurchaseScope,
     type ResourceAccess,
     type ResourceItemDTO,
     type ResourceType,
@@ -47,6 +50,7 @@ import CollapsibleSection from "@/components/admin/CollapsibleSection";
 import ConfirmModal from "@/components/admin/ConfirmModal";
 import JsonImportModal from "@/components/admin/JsonImportModal";
 import ResourcesFileExplorer from "@/components/admin/ResourcesFileExplorer";
+import ToolboxAdminPanel from "@/components/admin/ToolboxAdminPanel";
 import { useToast } from "@/components/admin/Toast";
 
 type ResourceForm = {
@@ -126,7 +130,7 @@ export default function AdminResourcesPage() {
     const mediaInputRef = useRef<HTMLInputElement>(null);
     const previewInputRef = useRef<HTMLInputElement>(null);
 
-    const [subTab, setSubTab] = useState<"items" | "access" | "payments">("items");
+    const [subTab, setSubTab] = useState<"items" | "toolbox" | "access" | "payments">("items");
     const [visibility, setVisibility] = useState<ResourcesVisibility>("hidden");
     const [savingVisibility, setSavingVisibility] = useState(false);
 
@@ -139,6 +143,7 @@ export default function AdminResourcesPage() {
         adminEmail: "anandgonaboyina@gmail.com",
         linkedinUrl: "https://www.linkedin.com/in/anand-kumar-gonaboyina-b63946378/",
         paymentInstructions: "",
+        allAccessPlans: [],
     });
     const [savingPayments, setSavingPayments] = useState(false);
 
@@ -157,9 +162,13 @@ export default function AdminResourcesPage() {
     // Manual Access Grant form
     const [grantEmail, setGrantEmail] = useState("");
     const [grantClerkId, setGrantClerkId] = useState("");
+    const [grantScope, setGrantScope] = useState<PurchaseScope>("single");
     const [grantResourceId, setGrantResourceId] = useState("");
+    const [grantPlanId, setGrantPlanId] = useState("");
+    const [grantDurationDays, setGrantDurationDays] = useState<string>("365");
     const [grantAmount, setGrantAmount] = useState(0);
     const [granting, setGranting] = useState(false);
+    const [adminNotes, setAdminNotes] = useState<Record<string, string>>({});
 
     // Folder Management state
     const [busyFolder, setBusyFolder] = useState(false);
@@ -514,7 +523,15 @@ export default function AdminResourcesPage() {
                 body: JSON.stringify({
                     userEmail: grantEmail.trim(),
                     clerkUserId: grantClerkId.trim(),
-                    resourceId: grantResourceId,
+                    scope: grantScope,
+                    resourceId: grantScope === "single" ? grantResourceId : "",
+                    planId: grantScope === "all_access" ? grantPlanId : "",
+                    durationDays:
+                        grantScope === "all_access"
+                            ? grantDurationDays.trim() === ""
+                                ? null
+                                : Number(grantDurationDays) || 365
+                            : undefined,
                     amountINR: Number(grantAmount) || 0,
                     status: "completed",
                     grantedByAdmin: true,
@@ -534,19 +551,68 @@ export default function AdminResourcesPage() {
         }
     };
 
-    const handlePurchaseStatus = async (id: string, status: "completed" | "revoked") => {
+    const handlePurchaseStatus = async (
+        id: string,
+        status: "completed" | "revoked" | "rejected"
+    ) => {
         try {
+            const note = adminNotes[id];
             const res = await fetch(`/api/purchases/${id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ status }),
+                body: JSON.stringify({
+                    status,
+                    ...(note !== undefined ? { adminNote: note } : {}),
+                }),
             });
             if (!res.ok) throw new Error("Update failed.");
-            toast.success(status === "revoked" ? "Access revoked." : "Access approved & unlocked!");
+            toast.success(
+                status === "revoked"
+                    ? "Access revoked."
+                    : status === "rejected"
+                    ? "Request rejected."
+                    : "Access approved & unlocked!"
+            );
             await refreshData();
         } catch {
             toast.error("Failed to update access.");
         }
+    };
+
+    const updatePlanField = (
+        idx: number,
+        patch: Partial<AccessPlanDTO>
+    ) => {
+        setPaymentSettings((prev) => ({
+            ...prev,
+            allAccessPlans: (prev.allAccessPlans || []).map((plan, i) =>
+                i === idx ? { ...plan, ...patch } : plan
+            ),
+        }));
+    };
+
+    const addAccessPlan = () => {
+        setPaymentSettings((prev) => ({
+            ...prev,
+            allAccessPlans: [
+                ...(prev.allAccessPlans || []),
+                {
+                    id: `plan-${Date.now().toString(36)}`,
+                    name: "New Pass",
+                    description: "Full access to all paid resources.",
+                    priceINR: 499,
+                    durationDays: 180,
+                    active: true,
+                },
+            ],
+        }));
+    };
+
+    const removeAccessPlan = (idx: number) => {
+        setPaymentSettings((prev) => ({
+            ...prev,
+            allAccessPlans: (prev.allAccessPlans || []).filter((_, i) => i !== idx),
+        }));
     };
 
     const handleDeletePurchase = async (id: string) => {
@@ -716,6 +782,18 @@ export default function AdminResourcesPage() {
                     }`}
                 >
                     Library Items ({resources.length})
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setSubTab("toolbox")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        subTab === "toolbox"
+                            ? "bg-emerald-600 text-white"
+                            : "text-slate-600 hover:bg-slate-200/70"
+                    }`}
+                >
+                    <Wrench className="w-3.5 h-3.5" />
+                    Toolbox (Public)
                 </button>
                 <button
                     type="button"
@@ -1207,6 +1285,8 @@ export default function AdminResourcesPage() {
                 </>
             )}
 
+            {subTab === "toolbox" && <ToolboxAdminPanel />}
+
             {subTab === "access" && (
                 <div className="space-y-4">
                     <form
@@ -1244,28 +1324,72 @@ export default function AdminResourcesPage() {
                             </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                            <div className="md:col-span-2">
+                            <div>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                                    Resource *
+                                    Grant Scope
                                 </label>
                                 <select
-                                    required
-                                    value={grantResourceId}
+                                    value={grantScope}
                                     onChange={(e) => {
-                                        const id = e.target.value;
-                                        setGrantResourceId(id);
-                                        const match = resources.find((r) => r.id === id);
-                                        if (match) setGrantAmount(match.priceINR || 0);
+                                        const next = e.target.value as PurchaseScope;
+                                        setGrantScope(next);
+                                        if (next === "all_access") {
+                                            const firstPlan = paymentSettings.allAccessPlans?.[0];
+                                            if (firstPlan) {
+                                                setGrantPlanId(firstPlan.id);
+                                                setGrantDurationDays(
+                                                    firstPlan.durationDays === null
+                                                        ? ""
+                                                        : String(firstPlan.durationDays)
+                                                );
+                                                setGrantAmount(firstPlan.priceINR);
+                                            }
+                                        }
                                     }}
                                     className="w-full p-2.5 border border-slate-300 rounded-xl text-sm bg-white"
                                 >
-                                    {resources.map((r) => (
-                                        <option key={r.id} value={r.id}>
-                                            {r.title} ({r.access === "free" ? "Free" : `₹${r.priceINR}`})
-                                        </option>
-                                    ))}
+                                    <option value="single">Single Resource</option>
+                                    <option value="all_access">All-Access Pass (All Paid)</option>
                                 </select>
                             </div>
+                            {grantScope === "single" ? (
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                        Resource *
+                                    </label>
+                                    <select
+                                        required
+                                        value={grantResourceId}
+                                        onChange={(e) => {
+                                            const id = e.target.value;
+                                            setGrantResourceId(id);
+                                            const match = resources.find((r) => r.id === id);
+                                            if (match) setGrantAmount(match.priceINR || 0);
+                                        }}
+                                        className="w-full p-2.5 border border-slate-300 rounded-xl text-sm bg-white"
+                                    >
+                                        {resources.map((r) => (
+                                            <option key={r.id} value={r.id}>
+                                                {r.title} ({r.access === "free" ? "Free" : `₹${r.priceINR}`})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                        Validity Days (blank = Lifetime)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={grantDurationDays}
+                                        onChange={(e) => setGrantDurationDays(e.target.value)}
+                                        placeholder="Lifetime"
+                                        className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
+                                    />
+                                </div>
+                            )}
                             <div>
                                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
                                     Amount (₹ INR)
@@ -1281,7 +1405,7 @@ export default function AdminResourcesPage() {
                         </div>
                         <button
                             type="submit"
-                            disabled={granting || resources.length === 0}
+                            disabled={granting || (grantScope === "single" && resources.length === 0)}
                             className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm hover:bg-indigo-700 inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                         >
                             {granting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -1298,67 +1422,106 @@ export default function AdminResourcesPage() {
                             purchases.map((p) => (
                                 <div
                                     key={p.id}
-                                    className={`bg-white border rounded-xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                                    className={`bg-white border rounded-xl p-3.5 shadow-sm space-y-2 ${
                                         p.status === "pending"
                                             ? "border-amber-300 bg-amber-50/40"
                                             : "border-slate-200"
                                     }`}
                                 >
-                                    <div className="min-w-0">
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                            <span className="font-bold text-slate-900 text-sm">
-                                                {p.userEmail || p.clerkUserId}
-                                            </span>
-                                            <span
-                                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                                    p.status === "completed"
-                                                        ? "bg-emerald-100 text-emerald-700"
-                                                        : p.status === "pending"
-                                                        ? "bg-amber-200 text-amber-900"
-                                                        : "bg-rose-100 text-rose-700"
-                                                }`}
-                                            >
-                                                {p.status}
-                                            </span>
-                                            {p.grantedByAdmin && (
-                                                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
-                                                    Admin Grant
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="font-bold text-slate-900 text-sm">
+                                                    {p.userEmail || p.clerkUserId}
                                                 </span>
-                                            )}
+                                                <span
+                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                        p.status === "completed"
+                                                            ? "bg-emerald-100 text-emerald-700"
+                                                            : p.status === "pending"
+                                                            ? "bg-amber-200 text-amber-900"
+                                                            : "bg-rose-100 text-rose-700"
+                                                    }`}
+                                                >
+                                                    {p.status}
+                                                </span>
+                                                {p.scope === "all_access" && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">
+                                                        All-Access
+                                                    </span>
+                                                )}
+                                                {p.grantedByAdmin && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                                                        Admin Grant
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500 mt-0.5 truncate">
+                                                {p.scope === "all_access"
+                                                    ? p.planName || "All-Access Pass"
+                                                    : p.resourceTitle || p.resourceId}{" "}
+                                                • ₹{p.amountINR}
+                                                {p.provider === "razorpay" ? " • Razorpay" : " • Manual UPI"}
+                                                {p.paymentRef && ` • ref: ${p.paymentRef}`}
+                                                {p.expiresAt
+                                                    ? ` • exp: ${new Date(p.expiresAt).toLocaleDateString("en-IN")}`
+                                                    : p.status === "completed"
+                                                    ? " • Lifetime"
+                                                    : ""}
+                                            </p>
                                         </div>
-                                        <p className="text-xs text-slate-500 mt-0.5 truncate">
-                                            {p.resourceTitle || p.resourceId} • ₹{p.amountINR}
-                                            {p.paymentRef && ` • ref: ${p.paymentRef}`}
-                                        </p>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                                        {p.status === "completed" ? (
+                                        <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0">
+                                            {p.status === "completed" ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void handlePurchaseStatus(p.id, "revoked")}
+                                                    className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <Ban className="w-3 h-3" /> Revoke
+                                                </button>
+                                            ) : (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void handlePurchaseStatus(p.id, "completed")}
+                                                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                    >
+                                                        <RotateCcw className="w-3 h-3" />
+                                                        {p.status === "pending" ? "Approve" : "Restore"}
+                                                    </button>
+                                                    {p.status === "pending" && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => void handlePurchaseStatus(p.id, "rejected")}
+                                                            className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold cursor-pointer"
+                                                        >
+                                                            Reject
+                                                        </button>
+                                                    )}
+                                                </>
+                                            )}
                                             <button
                                                 type="button"
-                                                onClick={() => void handlePurchaseStatus(p.id, "revoked")}
-                                                className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                onClick={() => void handleDeletePurchase(p.id)}
+                                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                                title="Delete record"
                                             >
-                                                <Ban className="w-3 h-3" /> Revoke
+                                                <Trash2 className="w-3.5 h-3.5" />
                                             </button>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                onClick={() => void handlePurchaseStatus(p.id, "completed")}
-                                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                                            >
-                                                <RotateCcw className="w-3 h-3" />
-                                                {p.status === "pending" ? "Approve" : "Restore"}
-                                            </button>
-                                        )}
-                                        <button
-                                            type="button"
-                                            onClick={() => void handleDeletePurchase(p.id)}
-                                            className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                                            title="Delete record"
-                                        >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
+                                        </div>
                                     </div>
+                                    <input
+                                        type="text"
+                                        value={adminNotes[p.id] ?? p.adminNote ?? ""}
+                                        onChange={(e) =>
+                                            setAdminNotes((prev) => ({
+                                                ...prev,
+                                                [p.id]: e.target.value,
+                                            }))
+                                        }
+                                        placeholder="Optional admin note shown to buyer on approve/reject..."
+                                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 bg-white"
+                                    />
                                 </div>
                             ))
                         )}
@@ -1468,6 +1631,107 @@ export default function AdminResourcesPage() {
                             }
                             className="w-full p-2.5 border border-slate-300 rounded-xl text-sm"
                         />
+                    </div>
+
+                    {/* All-Access Pass Plans Manager */}
+                    <div className="pt-4 border-t border-slate-200 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <div>
+                                <h3 className="font-bold text-slate-900 text-sm">
+                                    All-Access Pass Plans
+                                </h3>
+                                <p className="text-[11px] text-slate-500">
+                                    Leave Duration blank for Lifetime Access. Toggle active to show on /resources.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={addAccessPlan}
+                                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                                <Plus className="w-3.5 h-3.5" /> Add Plan
+                            </button>
+                        </div>
+
+                        <div className="space-y-2.5">
+                            {(paymentSettings.allAccessPlans || []).map((plan, idx) => (
+                                <div
+                                    key={plan.id}
+                                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2"
+                                >
+                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                        <input
+                                            type="text"
+                                            value={plan.name}
+                                            onChange={(e) =>
+                                                updatePlanField(idx, { name: e.target.value })
+                                            }
+                                            placeholder="Plan name"
+                                            className="p-2 border border-slate-300 rounded-lg text-xs font-bold bg-white"
+                                        />
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            value={plan.priceINR}
+                                            onChange={(e) =>
+                                                updatePlanField(idx, {
+                                                    priceINR: Number(e.target.value) || 0,
+                                                })
+                                            }
+                                            placeholder="Price ₹"
+                                            className="p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                        />
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={plan.durationDays ?? ""}
+                                            onChange={(e) =>
+                                                updatePlanField(idx, {
+                                                    durationDays:
+                                                        e.target.value === ""
+                                                            ? null
+                                                            : Number(e.target.value) || null,
+                                                })
+                                            }
+                                            placeholder="Days (blank=Lifetime)"
+                                            className="p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                        />
+                                        <div className="flex items-center justify-between gap-2">
+                                            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={plan.active}
+                                                    onChange={(e) =>
+                                                        updatePlanField(idx, {
+                                                            active: e.target.checked,
+                                                        })
+                                                    }
+                                                    className="w-4 h-4 accent-emerald-600"
+                                                />
+                                                Active
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeAccessPlan(idx)}
+                                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                                title="Remove plan"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="text"
+                                        value={plan.description}
+                                        onChange={(e) =>
+                                            updatePlanField(idx, { description: e.target.value })
+                                        }
+                                        placeholder="Short plan description..."
+                                        className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                                    />
+                                </div>
+                            ))}
+                        </div>
                     </div>
 
                     <div className="sticky bottom-3 z-20 flex justify-end bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-2.5 shadow-md">

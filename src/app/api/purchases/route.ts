@@ -4,7 +4,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail, isUserAuthorizedAdmin, requireAdminApi } from "@/lib/auth";
 import { purchaseGrantSchema } from "@/lib/validation";
-import { serializePurchase } from "@/lib/data";
+import { getPaymentSettings, serializePurchase } from "@/lib/data";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
                 return NextResponse.json({ error: "Forbidden." }, { status: 403 });
             }
             const docs = await Purchase.find()
-                .populate("resourceId", "title slug")
+                .populate("resourceId", "title slug type")
                 .sort({ createdAt: -1 })
                 .lean();
             return NextResponse.json(
@@ -37,15 +37,12 @@ export async function GET(req: Request) {
             );
         }
 
-        // Current buyer's unlocked items
+        // Current buyer's full request & purchase history (pending, completed, rejected, revoked)
         const email = getPrimaryUserEmail(user).toLowerCase();
         const clauses: Array<Record<string, unknown>> = [{ clerkUserId: user.id }];
         if (email) clauses.push({ userEmail: email });
-        const docs = await Purchase.find({
-            status: "completed",
-            $or: clauses,
-        })
-            .populate("resourceId", "title slug")
+        const docs = await Purchase.find({ $or: clauses })
+            .populate("resourceId", "title slug type")
             .sort({ createdAt: -1 })
             .lean();
 
@@ -72,35 +69,65 @@ export async function POST(req: Request) {
             );
         }
 
-        if (!mongoose.Types.ObjectId.isValid(parsed.data.resourceId)) {
-            return NextResponse.json({ error: "Invalid resource ID." }, { status: 400 });
-        }
-
         await connectDB();
-        const resource = await ResourceItem.findById(parsed.data.resourceId);
-        if (!resource) {
-            return NextResponse.json({ error: "Resource not found." }, { status: 404 });
+        const { scope } = parsed.data;
+
+        let resourceObjectId: mongoose.Types.ObjectId | null = null;
+        let defaultAmount = parsed.data.amountINR;
+        let planName = parsed.data.planName || "";
+        let expiresAt: Date | null = null;
+
+        if (scope === "all_access") {
+            let durationDays = parsed.data.durationDays;
+            if (parsed.data.planId && durationDays === undefined) {
+                const settings = await getPaymentSettings();
+                const plan = settings.allAccessPlans.find((p) => p.id === parsed.data.planId);
+                if (plan) {
+                    durationDays = plan.durationDays;
+                    if (!planName) planName = plan.name;
+                    if (!defaultAmount) defaultAmount = plan.priceINR;
+                }
+            }
+            if (!planName) planName = "All-Access Pass";
+            if (durationDays && durationDays > 0) {
+                expiresAt = new Date(Date.now() + durationDays * 86400000);
+            }
+        } else {
+            if (!parsed.data.resourceId || !mongoose.Types.ObjectId.isValid(parsed.data.resourceId)) {
+                return NextResponse.json({ error: "Invalid resource ID." }, { status: 400 });
+            }
+            const resource = await ResourceItem.findById(parsed.data.resourceId);
+            if (!resource) {
+                return NextResponse.json({ error: "Resource not found." }, { status: 404 });
+            }
+            resourceObjectId = resource._id;
+            if (!defaultAmount) defaultAmount = resource.priceINR || 0;
         }
 
         const created = await Purchase.create({
             clerkUserId: parsed.data.clerkUserId,
             userEmail: parsed.data.userEmail.toLowerCase(),
-            resourceId: resource._id,
-            amountINR: parsed.data.amountINR ?? resource.priceINR ?? 0,
+            scope,
+            resourceId: resourceObjectId,
+            planId: scope === "all_access" ? parsed.data.planId || "" : "",
+            planName: scope === "all_access" ? planName : "",
+            amountINR: defaultAmount ?? 0,
             status: parsed.data.status,
             paymentRef: parsed.data.paymentRef || "admin-grant",
             provider: "manual",
+            expiresAt,
+            adminNote: parsed.data.adminNote || "",
             grantedByAdmin: parsed.data.grantedByAdmin,
         });
 
-        if (parsed.data.status === "completed") {
-            await ResourceItem.findByIdAndUpdate(resource._id, {
+        if (scope === "single" && resourceObjectId && parsed.data.status === "completed") {
+            await ResourceItem.findByIdAndUpdate(resourceObjectId, {
                 $inc: { purchaseCount: 1 },
             });
         }
 
         const populated = await Purchase.findById(created._id)
-            .populate("resourceId", "title slug")
+            .populate("resourceId", "title slug type")
             .lean();
 
         return NextResponse.json(

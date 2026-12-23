@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { connectDB } from "@/lib/mongodb";
 import { getPrimaryUserEmail } from "@/lib/auth";
+import { getPaymentSettings } from "@/lib/data";
 import {
     fulfillRazorpayPurchase,
     getPaymentsMode,
@@ -11,7 +12,9 @@ import {
 import ResourceItem from "@/models/ResourceItem";
 
 const verifySchema = z.object({
-    resourceId: z.string().trim().min(1),
+    scope: z.enum(["single", "all_access"]).default("single"),
+    resourceId: z.string().trim().optional().default(""),
+    planId: z.string().trim().optional().default(""),
     razorpay_order_id: z.string().trim().min(1),
     razorpay_payment_id: z.string().trim().min(1),
     razorpay_signature: z.string().trim().min(1),
@@ -51,13 +54,41 @@ export async function POST(req: Request) {
         }
 
         await connectDB();
+        const email = getPrimaryUserEmail(user).toLowerCase();
+
+        if (parsed.data.scope === "all_access") {
+            const settings = await getPaymentSettings();
+            const plan = settings.allAccessPlans.find((p) => p.id === parsed.data.planId);
+            if (!plan) {
+                return NextResponse.json({ error: "All-Access plan not found." }, { status: 404 });
+            }
+
+            const result = await fulfillRazorpayPurchase({
+                scope: "all_access",
+                planId: plan.id,
+                planName: plan.name,
+                durationDays: plan.durationDays,
+                clerkUserId: user.id,
+                userEmail: email,
+                razorpayOrderId: parsed.data.razorpay_order_id,
+                razorpayPaymentId: parsed.data.razorpay_payment_id,
+                amountINR: plan.priceINR,
+            });
+
+            return NextResponse.json({
+                verified: true,
+                alreadyFulfilled: result.alreadyFulfilled,
+                purchaseId: result.purchaseId,
+            });
+        }
+
         const resource = await ResourceItem.findById(parsed.data.resourceId).lean();
         if (!resource) {
             return NextResponse.json({ error: "Resource not found." }, { status: 404 });
         }
 
-        const email = getPrimaryUserEmail(user).toLowerCase();
         const result = await fulfillRazorpayPurchase({
+            scope: "single",
             resourceId: String(resource._id),
             clerkUserId: user.id,
             userEmail: email,

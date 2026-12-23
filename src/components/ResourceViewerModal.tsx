@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { SignInButton } from "@clerk/nextjs";
+import { ClerkLoaded, ClerkLoading, SignInButton } from "@clerk/nextjs";
 import { QRCodeSVG } from "qrcode.react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -426,14 +426,21 @@ export default function ResourceViewerModal({
                                     Sign in with Google so we can link your purchase to your account and unlock instant access after verification.
                                 </p>
                             </div>
-                            <SignInButton mode="modal">
-                                <button
-                                    type="button"
-                                    className="px-6 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-700 transition cursor-pointer"
-                                >
-                                    Sign In with Google
-                                </button>
-                            </SignInButton>
+                            <ClerkLoading>
+                                <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold">
+                                    <Loader2 className="w-4 h-4 animate-spin" /> Loading sign-in...
+                                </span>
+                            </ClerkLoading>
+                            <ClerkLoaded>
+                                <SignInButton mode="modal">
+                                    <button
+                                        type="button"
+                                        className="px-6 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-700 transition cursor-pointer"
+                                    >
+                                        Sign In with Google
+                                    </button>
+                                </SignInButton>
+                            </ClerkLoaded>
                         </div>
                     )}
 

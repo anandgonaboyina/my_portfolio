@@ -6,7 +6,11 @@ import GalleryItem from "@/models/GalleryItem";
 import SiteProfile from "@/models/SiteProfile";
 import ResourceItem from "@/models/ResourceItem";
 import Purchase from "@/models/Purchase";
-import PaymentSettings, { DEFAULT_PAYMENT_SETTINGS } from "@/models/PaymentSettings";
+import PaymentSettings, {
+    DEFAULT_ALL_ACCESS_PLANS,
+    DEFAULT_PAYMENT_SETTINGS,
+} from "@/models/PaymentSettings";
+import ToolboxItem from "@/models/ToolboxItem";
 import {
     SEED_GALLERY,
     SEED_PROJECTS,
@@ -15,12 +19,15 @@ import {
 } from "@/lib/seed-data";
 import {
     RESOURCES_VISIBILITY_OPTIONS,
+    type AccessPlanDTO,
+    type ActiveAllAccessDTO,
     type FolderCountDTO,
     type GalleryItemDTO,
     type PaymentProvider,
     type PaymentSettingsDTO,
     type ProjectDTO,
     type PurchaseDTO,
+    type PurchaseScope,
     type ResourceAccess,
     type ResourceHighlightsDTO,
     type ResourceItemDTO,
@@ -29,6 +36,7 @@ import {
     type ResourcesVisibility,
     type SiteProfileDTO,
     type SkillDTO,
+    type ToolboxItemDTO,
 } from "@/lib/types";
 
 export function serializeProject(doc: Record<string, unknown>): ProjectDTO {
@@ -218,15 +226,23 @@ export function serializePurchase(doc: Record<string, unknown>): PurchaseDTO {
         id: String(doc._id),
         clerkUserId: String(doc.clerkUserId || ""),
         userEmail: String(doc.userEmail || ""),
+        scope: (doc.scope === "all_access" ? "all_access" : "single") as PurchaseScope,
         resourceId: populatedResource ? String(populatedResource._id) : String(doc.resourceId || ""),
         resourceTitle: populatedResource ? String(populatedResource.title || "") : undefined,
         resourceSlug: populatedResource ? String(populatedResource.slug || "") : undefined,
+        resourceType: populatedResource
+            ? (populatedResource.type as ResourceType | undefined)
+            : undefined,
+        planId: doc.planId ? String(doc.planId) : undefined,
+        planName: doc.planName ? String(doc.planName) : undefined,
         amountINR: Number(doc.amountINR ?? 0),
         status: (doc.status || "completed") as PurchaseDTO["status"],
         paymentRef: String(doc.paymentRef || ""),
         provider: (doc.provider === "razorpay" ? "razorpay" : "manual") as PaymentProvider,
         razorpayOrderId: doc.razorpayOrderId ? String(doc.razorpayOrderId) : undefined,
         razorpayPaymentId: doc.razorpayPaymentId ? String(doc.razorpayPaymentId) : undefined,
+        expiresAt: doc.expiresAt ? new Date(doc.expiresAt as string).toISOString() : null,
+        adminNote: doc.adminNote ? String(doc.adminNote) : "",
         grantedByAdmin: Boolean(doc.grantedByAdmin),
         createdAt: doc.createdAt ? new Date(doc.createdAt as string).toISOString() : undefined,
         updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
@@ -324,33 +340,80 @@ export async function getGalleryItems(): Promise<GalleryItemDTO[]> {
     }
 }
 
-export async function getUserUnlockedResourceIds(
+export async function getUserAccessState(
     clerkUserId?: string | null,
     userEmail?: string | null
-): Promise<Set<string>> {
+): Promise<{
+    unlockedIds: Set<string>;
+    allAccess: ActiveAllAccessDTO | null;
+}> {
     if (!isMongoConfigured() || (!clerkUserId && !userEmail)) {
-        return new Set();
+        return { unlockedIds: new Set(), allAccess: null };
     }
     try {
         await connectDB();
         const clauses: Array<Record<string, string>> = [];
         if (clerkUserId) clauses.push({ clerkUserId });
         if (userEmail) clauses.push({ userEmail: userEmail.toLowerCase() });
+        const now = new Date();
+
         const docs = await Purchase.find({
             status: "completed",
             $or: clauses,
         })
-            .select("resourceId")
+            .select("resourceId scope planName expiresAt")
             .lean();
-        return new Set(docs.map((d) => String(d.resourceId)));
+
+        const unlockedIds = new Set<string>();
+        let allAccess: ActiveAllAccessDTO | null = null;
+
+        for (const d of docs) {
+            const exp = d.expiresAt ? new Date(d.expiresAt) : null;
+            const isActive = !exp || exp > now;
+            if (!isActive) continue;
+
+            if (d.scope === "all_access") {
+                const daysLeft = exp
+                    ? Math.max(0, Math.ceil((exp.getTime() - now.getTime()) / 86400000))
+                    : null;
+                // Prefer lifetime (null) or longest remaining duration
+                if (
+                    !allAccess ||
+                    (exp === null && allAccess.expiresAt !== null) ||
+                    (exp !== null &&
+                        allAccess.expiresAt !== null &&
+                        exp > new Date(allAccess.expiresAt))
+                ) {
+                    allAccess = {
+                        active: true,
+                        planName: d.planName || "All-Access Pass",
+                        expiresAt: exp ? exp.toISOString() : null,
+                        daysLeft,
+                    };
+                }
+            } else if (d.resourceId) {
+                unlockedIds.add(String(d.resourceId));
+            }
+        }
+
+        return { unlockedIds, allAccess };
     } catch (err) {
-        console.error("[data] getUserUnlockedResourceIds failed:", err);
-        return new Set();
+        console.error("[data] getUserAccessState failed:", err);
+        return { unlockedIds: new Set(), allAccess: null };
     }
+}
+
+export async function getUserUnlockedResourceIds(
+    clerkUserId?: string | null,
+    userEmail?: string | null
+): Promise<Set<string>> {
+    const state = await getUserAccessState(clerkUserId, userEmail);
+    return state.unlockedIds;
 }
 
 export async function getResourceHighlights(options?: {
     unlockedIds?: Set<string>;
+    hasAllAccess?: boolean;
     isAdmin?: boolean;
 }): Promise<ResourceHighlightsDTO> {
     if (!isMongoConfigured()) return { pinned: [], recent: [] };
@@ -376,6 +439,7 @@ export async function getResourceHighlights(options?: {
             const id = String(d._id);
             const unlocked =
                 Boolean(options?.isAdmin) ||
+                Boolean(options?.hasAllAccess) ||
                 d.access === "free" ||
                 Boolean(options?.unlockedIds?.has(id));
             return serializeResource(d, {
@@ -444,6 +508,7 @@ export async function getResourcesPage(options?: {
     page?: number;
     limit?: number;
     unlockedIds?: Set<string>;
+    hasAllAccess?: boolean;
     isAdmin?: boolean;
 }): Promise<ResourcesPageDTO> {
     const limit = Math.min(Math.max(Number(options?.limit ?? 12), 1), 48);
@@ -460,8 +525,8 @@ export async function getResourcesPage(options?: {
         if (options?.access === "free" || options?.access === "paid") {
             clauses.push({ access: options.access });
         } else if (options?.access === "library") {
-            if (options?.isAdmin) {
-                // Admins can preview all items in library
+            if (options?.isAdmin || options?.hasAllAccess) {
+                // Admins and All-Access Pass holders see every published resource
             } else {
                 const ids = Array.from(options?.unlockedIds || []);
                 if (ids.length === 0) {
@@ -528,6 +593,7 @@ export async function getResourcesPage(options?: {
             const id = String(d._id);
             const unlocked =
                 Boolean(options?.isAdmin) ||
+                Boolean(options?.hasAllAccess) ||
                 d.access === "free" ||
                 Boolean(options?.unlockedIds?.has(id));
             return serializeResource(d as unknown as Record<string, unknown>, {
@@ -576,7 +642,80 @@ export async function getResources(options?: {
     }
 }
 
+export function serializeToolboxItem(doc: Record<string, unknown>): ToolboxItemDTO {
+    return {
+        id: String(doc._id),
+        title: String(doc.title || ""),
+        slug: String(doc.slug || ""),
+        category: (doc.category || "Dev Modules") as ToolboxItemDTO["category"],
+        origin: (doc.origin || "Built by Me") as ToolboxItemDTO["origin"],
+        summary: String(doc.summary || ""),
+        codeSnippet: String(doc.codeSnippet || ""),
+        repoUrl: String(doc.repoUrl || ""),
+        downloadUrl: String(doc.downloadUrl || ""),
+        externalUrl: String(doc.externalUrl || ""),
+        tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [],
+        pinned: Boolean(doc.pinned),
+        order: Number(doc.order ?? 0),
+        createdAt: doc.createdAt ? new Date(doc.createdAt as string).toISOString() : undefined,
+        updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
+    };
+}
+
+export async function getToolboxItems(options?: {
+    category?: string;
+    q?: string;
+}): Promise<ToolboxItemDTO[]> {
+    if (!isMongoConfigured()) return [];
+    try {
+        await connectDB();
+        const clauses: Array<Record<string, unknown>> = [];
+        if (options?.category && options.category !== "all") {
+            clauses.push({ category: options.category });
+        }
+        if (options?.q?.trim()) {
+            const safeQ = escapeRegex(options.q.trim());
+            clauses.push({
+                $or: [
+                    { title: { $regex: safeQ, $options: "i" } },
+                    { summary: { $regex: safeQ, $options: "i" } },
+                    { category: { $regex: safeQ, $options: "i" } },
+                    { tags: { $regex: safeQ, $options: "i" } },
+                ],
+            });
+        }
+        const filter =
+            clauses.length === 0 ? {} : clauses.length === 1 ? clauses[0] : { $and: clauses };
+        const docs = await ToolboxItem.find(filter)
+            .sort({ pinned: -1, order: 1, createdAt: -1 })
+            .lean();
+        return docs.map((d) => serializeToolboxItem(d as unknown as Record<string, unknown>));
+    } catch (err) {
+        console.error("[data] getToolboxItems failed:", err);
+        return [];
+    }
+}
+
 export function serializePaymentSettings(doc: Record<string, unknown>): PaymentSettingsDTO {
+    const rawPlans = Array.isArray(doc.allAccessPlans) ? doc.allAccessPlans : null;
+    const plans: AccessPlanDTO[] = rawPlans
+        ? rawPlans.map((p) => {
+              const plan = p as Record<string, unknown>;
+              const rawDur = plan.durationDays;
+              return {
+                  id: String(plan.id || ""),
+                  name: String(plan.name || ""),
+                  description: String(plan.description || ""),
+                  priceINR: Number(plan.priceINR ?? 0),
+                  durationDays:
+                      rawDur === null || rawDur === undefined || rawDur === ""
+                          ? null
+                          : Number(rawDur),
+                  active: Boolean(plan.active ?? true),
+              };
+          })
+        : [...DEFAULT_ALL_ACCESS_PLANS];
+
     return {
         id: doc._id ? String(doc._id) : undefined,
         key: String(doc.key || "primary"),
@@ -587,6 +726,7 @@ export function serializePaymentSettings(doc: Record<string, unknown>): PaymentS
         paymentInstructions: String(
             doc.paymentInstructions || DEFAULT_PAYMENT_SETTINGS.paymentInstructions
         ),
+        allAccessPlans: plans,
         updatedAt: doc.updatedAt ? new Date(doc.updatedAt as string).toISOString() : undefined,
     };
 }

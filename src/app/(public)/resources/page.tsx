@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import {
+    getPaymentSettings,
     getResourceFolderCounts,
     getResourceHighlights,
     getResourcesPage,
     getSiteProfile,
-    getUserUnlockedResourceIds,
+    getToolboxItems,
+    getUserAccessState,
 } from "@/lib/data";
 import { getPrimaryUserEmail, isUserAuthorizedAdmin } from "@/lib/auth";
 import ResourcesHub from "@/components/ResourcesHub";
@@ -23,34 +25,48 @@ export default async function ResourcesPage({
     const user = userId ? await currentUser() : null;
     const isAdmin = user ? isUserAuthorizedAdmin(user) : false;
     const userEmail = user ? getPrimaryUserEmail(user) : "";
+    const userName = user
+        ? [user.firstName, user.lastName].filter(Boolean).join(" ") || userEmail.split("@")[0]
+        : "";
+    const userAvatar = user?.imageUrl || "";
 
     const initialFolder = (sp.folder || "").trim();
     const initialPage = Math.max(Number(sp.page || 1) || 1, 1);
-    const initialTab =
-        sp.tab === "library" && Boolean(userId) ? "library" : "all";
+    const requestedTab = sp.tab || "";
 
-    const unlockedIds = user
-        ? await getUserUnlockedResourceIds(user.id, userEmail)
-        : new Set<string>();
+    const accessState = user
+        ? await getUserAccessState(user.id, userEmail)
+        : { unlockedIds: new Set<string>(), allAccess: null };
+    const hasAllAccess = Boolean(accessState.allAccess?.active);
 
-    // Lightweight initial load: highlights + folder counts + first page (12 items, no markdown/media bodies)
-    const [folderSummary, highlights, initialPageData] = await Promise.all([
-        getResourceFolderCounts({ includeDrafts: false }),
-        getResourceHighlights({ unlockedIds, isAdmin }),
-        getResourcesPage({
-            folder: initialFolder,
-            access: initialTab === "library" ? "library" : "all",
-            page: initialPage,
-            limit: 12,
-            unlockedIds,
-            isAdmin,
-        }),
-    ]);
+    // Lightweight initial load: highlights + folder counts + first page (12 items) + active plans + public toolbox
+    const [folderSummary, highlights, initialPageData, paymentSettings, toolboxItems] =
+        await Promise.all([
+            getResourceFolderCounts({ includeDrafts: false }),
+            getResourceHighlights({
+                unlockedIds: accessState.unlockedIds,
+                hasAllAccess,
+                isAdmin,
+            }),
+            getResourcesPage({
+                folder: initialFolder,
+                access: requestedTab === "library" && Boolean(userId) ? "library" : "all",
+                page: initialPage,
+                limit: 12,
+                unlockedIds: accessState.unlockedIds,
+                hasAllAccess,
+                isAdmin,
+            }),
+            getPaymentSettings(),
+            getToolboxItems(),
+        ]);
+
+    const activePlans = (paymentSettings.allAccessPlans || []).filter((p) => p.active);
 
     return (
         <div className="relative min-h-screen bg-gray-50 overflow-x-clip pb-24">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14">
-                <div className="text-center mb-6 sm:mb-9">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12">
+                <div className="text-center mb-5 sm:mb-8">
                     <h1 className="text-3xl sm:text-5xl font-extrabold mb-3 tracking-tight text-gray-900">
                         {profile.sections.resourcesHeading}
                     </h1>
@@ -70,6 +86,11 @@ export default async function ResourcesPage({
                         visibility={profile.resourcesVisibility || "hidden"}
                         isSignedIn={Boolean(userId)}
                         userEmail={userEmail}
+                        userName={userName}
+                        userAvatar={userAvatar}
+                        allAccess={accessState.allAccess}
+                        allAccessPlans={activePlans}
+                        toolboxItems={toolboxItems}
                     />
                 </Suspense>
             </div>

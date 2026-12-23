@@ -1,11 +1,14 @@
 import { z } from "zod";
 import {
     GALLERY_CATEGORIES,
+    PURCHASE_SCOPES,
     PURCHASE_STATUSES,
     RESOURCE_ACCESS_TYPES,
     RESOURCE_TYPES,
     RESOURCES_VISIBILITY_OPTIONS,
     SKILL_CATEGORIES,
+    TOOLBOX_CATEGORIES,
+    TOOLBOX_ORIGINS,
 } from "@/lib/types";
 
 export function slugify(input: string): string {
@@ -290,33 +293,78 @@ export const resourceImportSchema = z.object({
     order: z.number().int().default(0),
 });
 
+export const accessPlanSchema = z.object({
+    id: z.string().trim().min(1).max(60),
+    name: z.string().trim().min(2, "Plan name is required").max(80),
+    description: z.string().trim().max(300).default(""),
+    priceINR: z.number().nonnegative(),
+    durationDays: z.number().int().positive().nullable().default(null),
+    active: z.boolean().default(true),
+});
+
 export const paymentSettingsSchema = z.object({
     upiId: z.string().trim().min(3, "UPI ID is required").max(120),
     payeeName: z.string().trim().min(2, "Payee name is required").max(120),
     adminEmail: z.string().trim().email("Enter a valid verification email"),
     linkedinUrl: optionalUrl,
     paymentInstructions: z.string().trim().max(1200).default(""),
+    allAccessPlans: z.array(accessPlanSchema).optional(),
 });
 
-export const purchaseRequestSchema = z.object({
-    resourceId: z.string().trim().min(1, "Resource ID is required"),
-    paymentRef: z.string().trim().max(100).default(""),
-});
+export const purchaseRequestSchema = z
+    .object({
+        scope: z.enum(PURCHASE_SCOPES).default("single"),
+        resourceId: z.string().trim().optional().default(""),
+        planId: z.string().trim().optional().default(""),
+        paymentRef: z.string().trim().max(100).default(""),
+    })
+    .refine(
+        (d) => (d.scope === "all_access" ? Boolean(d.planId) : Boolean(d.resourceId)),
+        { message: "Provide a resourceId for single unlock or planId for All-Access Pass." }
+    );
 
 export const purchaseGrantSchema = z
     .object({
         clerkUserId: z.string().trim().default(""),
         userEmail: z.string().trim().toLowerCase().email("Valid email required").or(z.literal("")).default(""),
-        resourceId: z.string().trim().min(1, "Resource ID is required"),
+        scope: z.enum(PURCHASE_SCOPES).default("single"),
+        resourceId: z.string().trim().optional().default(""),
+        planId: z.string().trim().optional().default(""),
+        planName: z.string().trim().max(80).optional().default(""),
+        durationDays: z.number().int().positive().nullable().optional(),
         amountINR: z.number().nonnegative().default(0),
         status: z.enum(PURCHASE_STATUSES).default("completed"),
         paymentRef: z.string().trim().default("admin-grant"),
+        adminNote: z.string().trim().max(600).default(""),
         grantedByAdmin: z.boolean().default(true),
     })
     .refine((data) => Boolean(data.clerkUserId || data.userEmail), {
         message: "Provide at least a user email or Clerk user ID.",
         path: ["userEmail"],
+    })
+    .refine((data) => data.scope === "all_access" || Boolean(data.resourceId), {
+        message: "Select a resource for single-item grants.",
+        path: ["resourceId"],
     });
+
+export const toolboxPayloadSchema = z.object({
+    title: z.string().trim().min(2, "Title is required").max(140),
+    slug: z
+        .string()
+        .trim()
+        .optional()
+        .transform((v) => (v ? slugify(v) : "")),
+    category: z.enum(TOOLBOX_CATEGORIES).default("Dev Modules"),
+    origin: z.enum(TOOLBOX_ORIGINS).default("Built by Me"),
+    summary: z.string().trim().min(5, "Summary is required").max(800),
+    codeSnippet: z.string().max(10000).default(""),
+    repoUrl: optionalUrl,
+    downloadUrl: optionalUrl,
+    externalUrl: optionalUrl,
+    tags: z.array(z.string().trim().min(1)).default([]),
+    pinned: z.boolean().default(false),
+    order: z.number().int().default(0),
+});
 
 export const reorderSchema = z.object({
     items: z

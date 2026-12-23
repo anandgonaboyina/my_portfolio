@@ -4,12 +4,14 @@ import { z } from "zod";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdminApi } from "@/lib/auth";
 import { PURCHASE_STATUSES } from "@/lib/types";
-import { serializePurchase } from "@/lib/data";
+import { getPaymentSettings, serializePurchase } from "@/lib/data";
 import Purchase from "@/models/Purchase";
 import ResourceItem from "@/models/ResourceItem";
 
 const patchSchema = z.object({
     status: z.enum(PURCHASE_STATUSES),
+    adminNote: z.string().trim().max(600).optional(),
+    durationDays: z.number().int().positive().nullable().optional(),
 });
 
 export async function PATCH(
@@ -28,7 +30,7 @@ export async function PATCH(
         const body = await req.json();
         const parsed = patchSchema.safeParse(body);
         if (!parsed.success) {
-            return NextResponse.json({ error: "Invalid status value." }, { status: 400 });
+            return NextResponse.json({ error: "Invalid status payload." }, { status: 400 });
         }
 
         await connectDB();
@@ -39,17 +41,49 @@ export async function PATCH(
 
         const wasCompleted = existing.status === "completed";
         existing.status = parsed.data.status;
+
+        if (parsed.data.adminNote !== undefined) {
+            existing.adminNote = parsed.data.adminNote;
+        }
+
+        // Compute expiresAt when approving an All-Access Pass
+        if (parsed.data.durationDays !== undefined) {
+            existing.expiresAt =
+                parsed.data.durationDays === null
+                    ? null
+                    : new Date(Date.now() + parsed.data.durationDays * 86400000);
+        } else if (
+            !wasCompleted &&
+            parsed.data.status === "completed" &&
+            existing.scope === "all_access" &&
+            !existing.expiresAt &&
+            existing.planId
+        ) {
+            const settings = await getPaymentSettings();
+            const matchedPlan = settings.allAccessPlans.find((p) => p.id === existing.planId);
+            if (matchedPlan && matchedPlan.durationDays && matchedPlan.durationDays > 0) {
+                existing.expiresAt = new Date(
+                    Date.now() + matchedPlan.durationDays * 86400000
+                );
+            }
+        }
+
         await existing.save();
 
-        // Increment purchaseCount atomically only when transitioning to completed
-        if (!wasCompleted && parsed.data.status === "completed") {
+        // Increment purchaseCount atomically only when transitioning single-item purchases to completed
+        if (
+            !wasCompleted &&
+            parsed.data.status === "completed" &&
+            existing.scope !== "all_access" &&
+            existing.resourceId
+        ) {
             await ResourceItem.findByIdAndUpdate(existing.resourceId, {
                 $inc: { purchaseCount: 1 },
             });
         }
 
         const updated = await Purchase.findById(id)
-            .populate("resourceId", "title slug")
+            .populate("resourceId", "title slug type")
             .lean();
 
         return NextResponse.json(

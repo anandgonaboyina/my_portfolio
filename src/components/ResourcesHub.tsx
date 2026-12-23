@@ -2,40 +2,60 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { SignInButton, UserButton } from "@clerk/nextjs";
 import {
+    ClerkLoaded,
+    ClerkLoading,
+    SignInButton,
+    SignOutButton,
+    UserProfile,
+} from "@clerk/nextjs";
+import {
+    BookOpen,
     CheckCircle2,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     Clock,
     Code2,
+    Compass,
+    Crown,
     FileText,
     Film,
     Folder,
     FolderOpen,
+    Infinity as InfinityIcon,
     Loader2,
     Lock,
+    LogOut,
     Pin,
     Play,
+    ReceiptText,
     Search,
     Sparkles,
     StickyNote,
+    UserCircle2,
     Users,
+    Wrench,
 } from "lucide-react";
 import {
     RESOURCE_PREVIEW_TRANSFORM,
     optimizeCloudinaryUrl,
 } from "@/lib/cloudinary-url";
 import type {
+    AccessPlanDTO,
+    ActiveAllAccessDTO,
     FolderCountDTO,
     ResourceHighlightsDTO,
     ResourceItemDTO,
     ResourceType,
     ResourcesPageDTO,
     ResourcesVisibility,
+    ToolboxItemDTO,
 } from "@/lib/types";
+import AllAccessCheckoutModal from "./AllAccessCheckoutModal";
+import MyAccessRequestsView from "./MyAccessRequestsView";
 import ResourceViewerModal from "./ResourceViewerModal";
+import ToolboxSection from "./ToolboxSection";
 
 const TYPE_OPTIONS: Array<{ value: "all" | ResourceType; label: string }> = [
     { value: "all", label: "All Types" },
@@ -58,6 +78,8 @@ const TYPE_BADGE_BG: Record<ResourceType, string> = {
     script: "from-emerald-50 via-teal-50 to-cyan-100 text-emerald-600",
     course: "from-violet-900 via-indigo-900 to-slate-900 text-violet-200",
 };
+
+type HubSection = "explore" | "toolbox" | "access" | "profile";
 
 interface FolderNode {
     name: string;
@@ -115,10 +137,17 @@ function buildFolderTreeFromCounts(entries: FolderCountDTO[]): FolderNode[] {
     return toArray(rootMap);
 }
 
-/**
- * Horizontal mobile auto-peek carousel (1 centered 16:9 card with neighboring card edges peeking)
- * that pauses immediately on touch or hover, and becomes a clean grid on md+ viewports.
- */
+function formatShortDate(iso: string): string {
+    try {
+        return new Date(iso).toLocaleDateString("en-IN", {
+            month: "short",
+            year: "numeric",
+        });
+    } catch {
+        return "";
+    }
+}
+
 function HighlightPeekCarousel({
     items,
     onOpen,
@@ -137,7 +166,7 @@ function HighlightPeekCarousel({
         if (!el) return;
 
         const interval = setInterval(() => {
-            if (window.innerWidth >= 768) return; // Desktop uses static grid
+            if (window.innerWidth >= 768) return;
             const maxScroll = el.scrollWidth - el.clientWidth;
             if (maxScroll <= 10) return;
             const step = el.clientWidth * 0.84;
@@ -267,6 +296,11 @@ export default function ResourcesHub({
     visibility,
     isSignedIn,
     userEmail = "",
+    userName = "",
+    userAvatar = "",
+    allAccess = null,
+    allAccessPlans = [],
+    toolboxItems = [],
 }: {
     initialPage: ResourcesPageDTO;
     highlights: ResourceHighlightsDTO;
@@ -276,11 +310,27 @@ export default function ResourcesHub({
     visibility: ResourcesVisibility;
     isSignedIn: boolean;
     userEmail?: string;
+    userName?: string;
+    userAvatar?: string;
+    allAccess?: ActiveAllAccessDTO | null;
+    allAccessPlans?: AccessPlanDTO[];
+    toolboxItems?: ToolboxItemDTO[];
 }) {
     const searchParams = useSearchParams();
-    const initialTab = searchParams.get("tab") === "library" && isSignedIn ? "library" : "all";
+    const rawTab = searchParams.get("tab") || "";
+    const initialSection: HubSection =
+        rawTab === "toolbox"
+            ? "toolbox"
+            : rawTab === "access" && isSignedIn
+            ? "access"
+            : rawTab === "profile" && isSignedIn
+            ? "profile"
+            : "explore";
 
-    const [accessTab, setAccessTab] = useState<"all" | "free" | "paid" | "library">(initialTab);
+    const [section, setSection] = useState<HubSection>(initialSection);
+    const [accessTab, setAccessTab] = useState<"all" | "free" | "paid" | "library">(
+        rawTab === "library" && isSignedIn ? "library" : "all"
+    );
     const [typeFilter, setTypeFilter] = useState<"all" | ResourceType>("all");
     const [selectedFolder, setSelectedFolder] = useState<string>(initialFolder);
     const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => {
@@ -304,6 +354,7 @@ export default function ResourcesHub({
     const [pageData, setPageData] = useState<ResourcesPageDTO>(initialPage);
     const [loading, setLoading] = useState(false);
     const [activeResource, setActiveResource] = useState<ResourceItemDTO | null>(null);
+    const [selectedPlan, setSelectedPlan] = useState<AccessPlanDTO | null>(null);
     const isFirstRender = useRef(true);
 
     const folderTree = useMemo(
@@ -395,6 +446,37 @@ export default function ResourcesHub({
         setMobileFoldersOpen(false);
     };
 
+    const handleOpenBySlug = (slug: string, fallback?: Partial<ResourceItemDTO>) => {
+        const found = pageData.items.find((i) => i.slug === slug);
+        if (found) {
+            setActiveResource(found);
+            return;
+        }
+        setActiveResource({
+            id: fallback?.id || slug,
+            title: fallback?.title || "Resource",
+            slug,
+            summary: "",
+            type: fallback?.type || "note",
+            category: "CS Notes",
+            folderPath: "",
+            access: fallback?.access || "paid",
+            priceINR: fallback?.priceINR || 0,
+            allowDownload: true,
+            tags: [],
+            contentMarkdown: "",
+            media: { url: "", publicId: "", resourceType: "raw", deliveryType: "authenticated" },
+            previewUrl: "",
+            previewPublicId: "",
+            previewExcerpt: "",
+            purchaseCount: 0,
+            pinned: false,
+            published: true,
+            order: 0,
+            unlocked: true,
+        });
+    };
+
     const renderTreeNodes = (nodes: FolderNode[], depth = 0) => (
         <ul className="space-y-0.5">
             {nodes.map((node) => {
@@ -459,16 +541,6 @@ export default function ResourcesHub({
             })}
         </ul>
     );
-
-    const accessTabs: Array<{ id: "all" | "free" | "paid" | "library"; label: string }> = [
-        { id: "all", label: "All" },
-        { id: "free", label: "Free" },
-        { id: "paid", label: "Paid" },
-        ...(isSignedIn ? [{ id: "library" as const, label: "My Purchases" }] : []),
-    ];
-
-    const items = pageData.items;
-    const isCourseGrid = typeFilter === "course";
 
     const renderResourceCard = (item: ResourceItemDTO, inMasonry: boolean) => {
         const Icon = TYPE_ICON[item.type];
@@ -588,305 +660,576 @@ export default function ResourcesHub({
         );
     };
 
+    const accessTabs: Array<{ id: "all" | "free" | "paid" | "library"; label: string }> = [
+        { id: "all", label: "All" },
+        { id: "free", label: "Free" },
+        { id: "paid", label: "Paid" },
+        ...(isSignedIn ? [{ id: "library" as const, label: "Unlocked" }] : []),
+    ];
+
+    const isCourseGrid = typeFilter === "course";
+    const items = pageData.items;
+
+    const passBadgeText = allAccess?.active
+        ? allAccess.expiresAt
+            ? `All-Access · Till ${formatShortDate(allAccess.expiresAt)}`
+            : "All-Access · Lifetime"
+        : "Free Account";
+
     return (
         <div className="space-y-5">
-            {/* Header Auth Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm">
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {accessTabs.map((tab) => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => {
-                                setAccessTab(tab.id);
-                                resetToFirstPage();
-                            }}
-                            className={`px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer ${
-                                accessTab === tab.id
-                                    ? "bg-blue-600 text-white shadow-sm"
-                                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                            }`}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
+            {/* Clean Top Account Bar + Primary Section Tabs */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    {/* User Identity Strip */}
+                    {isSignedIn ? (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            {userAvatar ? (
+                                <img
+                                    src={userAvatar}
+                                    alt={userName || "Account"}
+                                    className="w-9 h-9 rounded-full object-cover border border-slate-200 flex-shrink-0"
+                                />
+                            ) : (
+                                <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm flex-shrink-0">
+                                    {(userName || userEmail || "U")[0]?.toUpperCase()}
+                                </div>
+                            )}
+                            <div className="min-w-0">
+                                <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                                    {userName || userEmail}
+                                </div>
+                                <span
+                                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                        allAccess?.active
+                                            ? "bg-amber-100 text-amber-900 border border-amber-200"
+                                            : "bg-slate-100 text-slate-600"
+                                    }`}
+                                >
+                                    {allAccess?.active && (
+                                        <Crown className="w-2.5 h-2.5 text-amber-600" />
+                                    )}
+                                    {passBadgeText}
+                                </span>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-2 text-xs text-slate-600">
+                            <BookOpen className="w-4 h-4 text-indigo-600" />
+                            <span>Browse free notes &amp; Toolbox without signing in.</span>
+                        </div>
+                    )}
+
+                    {/* Auth Button with Clerk Loading Fallback */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                        <ClerkLoading>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-400 text-xs font-semibold">
+                                <Loader2 className="w-3 h-3 animate-spin" /> Auth...
+                            </span>
+                        </ClerkLoading>
+                        <ClerkLoaded>
+                            {isSignedIn ? (
+                                <SignOutButton>
+                                    <button
+                                        type="button"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-xs font-bold transition cursor-pointer"
+                                    >
+                                        <LogOut className="w-3.5 h-3.5" />
+                                        Sign Out
+                                    </button>
+                                </SignOutButton>
+                            ) : (
+                                <SignInButton mode="modal">
+                                    <button
+                                        type="button"
+                                        className="px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                                    >
+                                        Sign In
+                                    </button>
+                                </SignInButton>
+                            )}
+                        </ClerkLoaded>
+                    </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    {isSignedIn ? (
-                        <UserButton />
-                    ) : (
-                        <SignInButton mode="modal">
+                {/* Primary Section Navigation Tabs */}
+                <div className="flex overflow-x-auto gap-1.5 pt-2 border-t border-slate-100 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button
+                        type="button"
+                        onClick={() => setSection("explore")}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                            section === "explore"
+                                ? "bg-indigo-600 text-white shadow-sm"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                    >
+                        <Compass className="w-3.5 h-3.5" /> Explore
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setSection("toolbox")}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                            section === "toolbox"
+                                ? "bg-emerald-600 text-white shadow-sm"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                    >
+                        <Wrench className="w-3.5 h-3.5" /> Toolbox
+                        <span
+                            className={`text-[9px] px-1.5 py-0.5 rounded-full ${
+                                section === "toolbox"
+                                    ? "bg-white/20 text-white"
+                                    : "bg-emerald-100 text-emerald-700"
+                            }`}
+                        >
+                            Public
+                        </span>
+                    </button>
+                    {isSignedIn && (
+                        <>
                             <button
                                 type="button"
-                                className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                                onClick={() => setSection("access")}
+                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                                    section === "access"
+                                        ? "bg-blue-600 text-white shadow-sm"
+                                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                }`}
                             >
-                                Sign In
+                                <ReceiptText className="w-3.5 h-3.5" /> My Access &amp; Requests
                             </button>
-                        </SignInButton>
+                            <button
+                                type="button"
+                                onClick={() => setSection("profile")}
+                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                                    section === "profile"
+                                        ? "bg-slate-900 text-white shadow-sm"
+                                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                }`}
+                            >
+                                <UserCircle2 className="w-3.5 h-3.5" /> My Profile
+                            </button>
+                        </>
                     )}
                 </div>
             </div>
 
-            {/* Teaser Banner when Coming Soon or Empty */}
-            {(visibility === "coming_soon" || totalCount === 0) && (
-                <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-indigo-50 via-blue-50 to-purple-50 border border-indigo-200 text-center space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-                        <Clock className="w-3.5 h-3.5" />
-                        {visibility === "coming_soon" ? "Coming Soon" : "Fresh Drops Incoming"}
+            {/* ── TOOLBOX SECTION (Public, Zero Login Required) ─────────────────────── */}
+            {section === "toolbox" && <ToolboxSection items={toolboxItems} />}
+
+            {/* ── MY ACCESS & REQUESTS SECTION ──────────────────────────────────────── */}
+            {section === "access" && isSignedIn && (
+                <MyAccessRequestsView onOpenSlug={handleOpenBySlug} />
+            )}
+
+            {/* ── MY PROFILE SECTION (Embedded Clerk Profile + Pass Summary) ───────── */}
+            {section === "profile" && isSignedIn && (
+                <div className="space-y-4">
+                    <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                                Membership Status
+                            </div>
+                            <div className="text-lg font-extrabold flex items-center gap-2">
+                                {allAccess?.active ? (
+                                    <>
+                                        <Crown className="w-5 h-5 text-amber-400" />
+                                        {allAccess.planName}
+                                    </>
+                                ) : (
+                                    "Free Account"
+                                )}
+                            </div>
+                            <p className="text-xs text-slate-300">
+                                {allAccess?.active
+                                    ? allAccess.expiresAt
+                                        ? `Active until ${new Date(
+                                              allAccess.expiresAt
+                                          ).toLocaleDateString("en-IN", {
+                                              day: "numeric",
+                                              month: "short",
+                                              year: "numeric",
+                                          })} (${allAccess.daysLeft ?? 0} days left)`
+                                        : "Permanent lifetime access to all paid resources."
+                                    : "Unlock single items or grab an All-Access Pass from the Explore tab."}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setSection("access")}
+                            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold whitespace-nowrap cursor-pointer"
+                        >
+                            View Receipts &amp; Requests →
+                        </button>
                     </div>
-                    <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
-                        Digital Garden &amp; Courses Hub
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
-                        Organized CS &amp; JEE notes, PDFs, automation scripts, and video courses are being curated here.
-                    </p>
+
+                    <div className="bg-white border border-slate-200 rounded-2xl p-2 sm:p-4 overflow-x-auto flex justify-center">
+                        <ClerkLoading>
+                            <div className="py-16 flex items-center gap-2 text-sm text-slate-500">
+                                <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                                Loading profile settings...
+                            </div>
+                        </ClerkLoading>
+                        <ClerkLoaded>
+                            <UserProfile routing="hash" />
+                        </ClerkLoaded>
+                    </div>
                 </div>
             )}
 
-            {/* Main Explorer Layout: Left Tree Sidebar (Desktop) + Right Discovery & Paginated Content */}
-            {totalCount > 0 && (
-                <div className="flex flex-col lg:flex-row gap-5 items-start">
-                    {/* Desktop Folder Tree Sidebar */}
-                    <aside className="hidden lg:block w-64 flex-shrink-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm sticky top-20 space-y-2">
-                        <div className="flex items-center justify-between px-2 pb-1.5 border-b border-slate-100">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                Folders
-                            </span>
-                            {selectedFolder && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleSelectFolder("")}
-                                    className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
-                                >
-                                    Reset
-                                </button>
-                            )}
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => handleSelectFolder("")}
-                            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                selectedFolder === ""
-                                    ? "bg-indigo-600 text-white"
-                                    : "text-slate-700 hover:bg-slate-100"
-                            }`}
-                        >
-                            <span>All Resources</span>
-                            <span
-                                className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                                    selectedFolder === "" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
-                                }`}
-                            >
-                                {totalCount}
-                            </span>
-                        </button>
-                        {renderTreeNodes(folderTree)}
-                    </aside>
+            {/* ── EXPLORE SECTION (Highlights + All-Access Banner + Folder Explorer) ── */}
+            {section === "explore" && (
+                <>
+                    {/* Compact All-Access Pass Banner */}
+                    {allAccessPlans.length > 0 && !(allAccess?.active && allAccess.expiresAt === null) && (
+                        <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-1">
+                                        <Crown className="w-3 h-3" /> All-Access Pass
+                                    </div>
+                                    <h2 className="text-base sm:text-lg font-extrabold leading-tight">
+                                        Unlock Every Paid Note, PDF &amp; Course in One Pass
+                                    </h2>
+                                    <p className="text-[11px] sm:text-xs text-slate-300">
+                                        Better value than single-item unlocks — choose your validity below.
+                                    </p>
+                                </div>
+                            </div>
 
-                    {/* Mobile Collapsible Folder Breadcrumb */}
-                    <div className="lg:hidden w-full space-y-2">
-                        <button
-                            type="button"
-                            onClick={() => setMobileFoldersOpen((v) => !v)}
-                            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm text-xs font-bold text-slate-800"
-                        >
-                            <span className="inline-flex items-center gap-2 truncate">
-                                <FolderOpen className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                                <span className="truncate">
-                                    {selectedFolder ? selectedFolder.replaceAll("/", " › ") : "All Folders"}
-                                </span>
-                            </span>
-                            <ChevronDown
-                                className={`w-4 h-4 text-slate-500 transition-transform ${
-                                    mobileFoldersOpen ? "rotate-180" : ""
-                                }`}
-                            />
-                        </button>
-                        {mobileFoldersOpen && (
-                            <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm space-y-1">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                {allAccessPlans.map((plan) => (
+                                    <button
+                                        key={plan.id}
+                                        type="button"
+                                        onClick={() => setSelectedPlan(plan)}
+                                        className="text-left p-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 hover:border-amber-300/60 transition flex flex-col gap-1 cursor-pointer"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-xs font-bold text-white">
+                                                {plan.name}
+                                            </span>
+                                            <span className="text-sm font-extrabold text-amber-300">
+                                                ₹{plan.priceINR}
+                                            </span>
+                                        </div>
+                                        <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-200">
+                                            {plan.durationDays === null ? (
+                                                <>
+                                                    <InfinityIcon className="w-3 h-3 text-emerald-300" /> Lifetime Access
+                                                </>
+                                            ) : (
+                                                `${plan.durationDays} days validity`
+                                            )}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Teaser Banner when Coming Soon or Empty */}
+                    {(visibility === "coming_soon" || totalCount === 0) && (
+                        <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-indigo-50 via-blue-50 to-purple-50 border border-indigo-200 text-center space-y-1.5">
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                                <Clock className="w-3.5 h-3.5" />
+                                {visibility === "coming_soon" ? "Coming Soon" : "Fresh Drops Incoming"}
+                            </div>
+                            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                                Digital Garden &amp; Courses Hub
+                            </h2>
+                            <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
+                                Organized CS &amp; JEE notes, PDFs, automation scripts, and video courses are being curated here.
+                            </p>
+                        </div>
+                    )}
+
+                    {totalCount > 0 && (
+                        <div className="flex flex-col lg:flex-row gap-5 items-start">
+                            {/* Desktop Folder Tree Sidebar */}
+                            <aside className="hidden lg:block w-64 flex-shrink-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm sticky top-20 space-y-2">
+                                <div className="flex items-center justify-between px-2 pb-1.5 border-b border-slate-100">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Folders
+                                    </span>
+                                    {selectedFolder && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSelectFolder("")}
+                                            className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                </div>
                                 <button
                                     type="button"
                                     onClick={() => handleSelectFolder("")}
-                                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold ${
-                                        selectedFolder === "" ? "bg-indigo-600 text-white" : "text-slate-700"
+                                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                        selectedFolder === ""
+                                            ? "bg-indigo-600 text-white"
+                                            : "text-slate-700 hover:bg-slate-100"
                                     }`}
                                 >
-                                    All Resources ({totalCount})
+                                    <span>All Resources</span>
+                                    <span
+                                        className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                            selectedFolder === ""
+                                                ? "bg-white/20 text-white"
+                                                : "bg-slate-200 text-slate-600"
+                                        }`}
+                                    >
+                                        {totalCount}
+                                    </span>
                                 </button>
                                 {renderTreeNodes(folderTree)}
-                            </div>
-                        )}
-                    </div>
+                            </aside>
 
-                    {/* Right Side: Discovery Strips + Filter Bar + Masonry/Course Grids */}
-                    <div className="flex-1 min-w-0 w-full space-y-5">
-                        {/* Discovery Highlights (Root View Only) */}
-                        {showHighlights && (highlights.pinned.length > 0 || highlights.recent.length > 0) && (
-                            <div className="space-y-5">
-                                {highlights.pinned.length > 0 && (
-                                    <section className="space-y-2.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 inline-flex items-center gap-1.5">
-                                                <Pin className="w-4 h-4 text-amber-500 fill-current" />
-                                                Pinned Highlights
-                                            </h2>
-                                            <span className="text-[11px] text-slate-500 font-medium md:hidden">
-                                                Swipe →
-                                            </span>
-                                        </div>
-                                        <HighlightPeekCarousel
-                                            items={highlights.pinned}
-                                            onOpen={setActiveResource}
-                                            autoAdvance
-                                        />
-                                    </section>
-                                )}
-
-                                {highlights.recent.length > 0 && (
-                                    <section className="space-y-2.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 inline-flex items-center gap-1.5">
-                                                <Sparkles className="w-4 h-4 text-indigo-600" />
-                                                Recently Added
-                                            </h2>
-                                            <span className="text-[11px] text-slate-500 font-medium md:hidden">
-                                                Swipe →
-                                            </span>
-                                        </div>
-                                        <HighlightPeekCarousel
-                                            items={highlights.recent.slice(0, 6)}
-                                            onOpen={setActiveResource}
-                                            autoAdvance={highlights.pinned.length === 0}
-                                        />
-                                    </section>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Filter & Search Bar */}
-                        <div className="space-y-3">
-                            <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
-                                <div className="flex flex-wrap gap-1.5">
-                                    {TYPE_OPTIONS.map((opt) => (
+                            {/* Mobile Collapsible Folder Breadcrumb */}
+                            <div className="lg:hidden w-full space-y-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setMobileFoldersOpen((v) => !v)}
+                                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm text-xs font-bold text-slate-800"
+                                >
+                                    <span className="inline-flex items-center gap-2 truncate">
+                                        <FolderOpen className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                                        <span className="truncate">
+                                            {selectedFolder
+                                                ? selectedFolder.replaceAll("/", " › ")
+                                                : "All Folders"}
+                                        </span>
+                                    </span>
+                                    <ChevronDown
+                                        className={`w-4 h-4 text-slate-500 transition-transform ${
+                                            mobileFoldersOpen ? "rotate-180" : ""
+                                        }`}
+                                    />
+                                </button>
+                                {mobileFoldersOpen && (
+                                    <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm space-y-1">
                                         <button
-                                            key={opt.value}
                                             type="button"
-                                            onClick={() => {
-                                                setTypeFilter(opt.value);
-                                                resetToFirstPage();
-                                            }}
-                                            className={`px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
-                                                typeFilter === opt.value
-                                                    ? "bg-slate-900 text-white"
-                                                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                            onClick={() => handleSelectFolder("")}
+                                            className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold ${
+                                                selectedFolder === ""
+                                                    ? "bg-indigo-600 text-white"
+                                                    : "text-slate-700"
                                             }`}
                                         >
-                                            {opt.label}
+                                            All Resources ({totalCount})
                                         </button>
-                                    ))}
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                    <div className="relative flex-1 sm:w-52">
-                                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                                        <input
-                                            type="search"
-                                            value={query}
-                                            onChange={(e) => {
-                                                setQuery(e.target.value);
-                                                resetToFirstPage();
-                                            }}
-                                            placeholder="Search..."
-                                            className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                                        />
-                                    </div>
-                                    <select
-                                        value={sortBy}
-                                        onChange={(e) => {
-                                            setSortBy(e.target.value as "newest" | "price_asc" | "title");
-                                            resetToFirstPage();
-                                        }}
-                                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
-                                        aria-label="Sort resources"
-                                    >
-                                        <option value="newest">Newest</option>
-                                        <option value="price_asc">Price: Low → High</option>
-                                        <option value="title">Title</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* Section Label */}
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
-                                    {selectedFolder
-                                        ? selectedFolder.replaceAll("/", " › ")
-                                        : typeFilter === "course"
-                                        ? "Courses & Videos"
-                                        : "Browse Library"}
-                                </h2>
-                                <span className="text-[11px] text-slate-400 font-medium">
-                                    {pageData.total} item{pageData.total === 1 ? "" : "s"}
-                                </span>
-                            </div>
-                        </div>
-
-                        {loading ? (
-                            <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-500 text-sm bg-white rounded-2xl border border-slate-200">
-                                <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-                                Loading page {page}...
-                            </div>
-                        ) : items.length > 0 ? (
-                            <>
-                                {isCourseGrid ? (
-                                    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
-                                        {items.map((item) => renderResourceCard(item, false))}
-                                    </div>
-                                ) : (
-                                    <div className="columns-2 gap-2.5 sm:gap-4 lg:columns-3 xl:columns-4">
-                                        {items.map((item) => renderResourceCard(item, true))}
+                                        {renderTreeNodes(folderTree)}
                                     </div>
                                 )}
+                            </div>
 
-                                {/* Pagination Controls (12 items per page) */}
-                                {pageData.totalPages > 1 && (
-                                    <div className="flex items-center justify-between gap-3 pt-2">
-                                        <span className="text-xs text-slate-500 font-medium">
-                                            Page {pageData.page} of {pageData.totalPages} ({pageData.total} items)
-                                        </span>
+                            {/* Right Side */}
+                            <div className="flex-1 min-w-0 w-full space-y-5">
+                                {/* Highlights */}
+                                {showHighlights &&
+                                    (highlights.pinned.length > 0 ||
+                                        highlights.recent.length > 0) && (
+                                        <div className="space-y-5">
+                                            {highlights.pinned.length > 0 && (
+                                                <section className="space-y-2.5">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <h2 className="text-sm sm:text-base font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+                                                            <Pin className="w-4 h-4 text-amber-500 fill-current" />
+                                                            Pinned Highlights
+                                                        </h2>
+                                                        <span className="text-[11px] text-slate-500 font-medium md:hidden">
+                                                            Swipe →
+                                                        </span>
+                                                    </div>
+                                                    <HighlightPeekCarousel
+                                                        items={highlights.pinned}
+                                                        onOpen={setActiveResource}
+                                                        autoAdvance
+                                                    />
+                                                </section>
+                                            )}
+
+                                            {highlights.recent.length > 0 && (
+                                                <section className="space-y-2.5">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <h2 className="text-sm sm:text-base font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+                                                            <Sparkles className="w-4 h-4 text-indigo-600" />
+                                                            Recently Added
+                                                        </h2>
+                                                        <span className="text-[11px] text-slate-500 font-medium md:hidden">
+                                                            Swipe →
+                                                        </span>
+                                                    </div>
+                                                    <HighlightPeekCarousel
+                                                        items={highlights.recent.slice(0, 6)}
+                                                        onOpen={setActiveResource}
+                                                        autoAdvance={highlights.pinned.length === 0}
+                                                    />
+                                                </section>
+                                            )}
+                                        </div>
+                                    )}
+
+                                {/* Access & Type Filters */}
+                                <div className="space-y-2.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {accessTabs.map((tab) => (
+                                            <button
+                                                key={tab.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setAccessTab(tab.id);
+                                                    resetToFirstPage();
+                                                }}
+                                                className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                                                    accessTab === tab.id
+                                                        ? "bg-blue-600 text-white shadow-sm"
+                                                        : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                {tab.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {TYPE_OPTIONS.map((opt) => (
+                                                <button
+                                                    key={opt.value}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setTypeFilter(opt.value);
+                                                        resetToFirstPage();
+                                                    }}
+                                                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                                                        typeFilter === opt.value
+                                                            ? "bg-slate-900 text-white"
+                                                            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                                    }`}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
+
                                         <div className="flex items-center gap-2">
-                                            <button
-                                                type="button"
-                                                disabled={pageData.page <= 1}
-                                                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                            <div className="relative flex-1 sm:w-52">
+                                                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                                <input
+                                                    type="search"
+                                                    value={query}
+                                                    onChange={(e) => {
+                                                        setQuery(e.target.value);
+                                                        resetToFirstPage();
+                                                    }}
+                                                    placeholder="Search..."
+                                                    className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                                                />
+                                            </div>
+                                            <select
+                                                value={sortBy}
+                                                onChange={(e) => {
+                                                    setSortBy(
+                                                        e.target.value as
+                                                            | "newest"
+                                                            | "price_asc"
+                                                            | "title"
+                                                    );
+                                                    resetToFirstPage();
+                                                }}
+                                                className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                                                aria-label="Sort resources"
                                             >
-                                                <ChevronLeft className="w-3.5 h-3.5" />
-                                                Prev
-                                            </button>
-                                            <button
-                                                type="button"
-                                                disabled={pageData.page >= pageData.totalPages}
-                                                onClick={() =>
-                                                    setPage((p) => Math.min(pageData.totalPages, p + 1))
-                                                }
-                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                                            >
-                                                Next
-                                                <ChevronRight className="w-3.5 h-3.5" />
-                                            </button>
+                                                <option value="newest">Newest</option>
+                                                <option value="price_asc">Price: Low → High</option>
+                                                <option value="title">Title</option>
+                                            </select>
                                         </div>
                                     </div>
+
+                                    <div className="flex items-center justify-between">
+                                        <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
+                                            {selectedFolder
+                                                ? selectedFolder.replaceAll("/", " › ")
+                                                : typeFilter === "course"
+                                                ? "Courses & Videos"
+                                                : "Browse Library"}
+                                        </h2>
+                                        <span className="text-[11px] text-slate-400 font-medium">
+                                            {pageData.total} item{pageData.total === 1 ? "" : "s"}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {loading ? (
+                                    <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-500 text-sm bg-white rounded-2xl border border-slate-200">
+                                        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                                        Loading page {page}...
+                                    </div>
+                                ) : items.length > 0 ? (
+                                    <>
+                                        {isCourseGrid ? (
+                                            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+                                                {items.map((item) =>
+                                                    renderResourceCard(item, false)
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div className="columns-2 gap-2.5 sm:gap-4 lg:columns-3 xl:columns-4">
+                                                {items.map((item) =>
+                                                    renderResourceCard(item, true)
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {pageData.totalPages > 1 && (
+                                            <div className="flex items-center justify-between gap-3 pt-2">
+                                                <span className="text-xs text-slate-500 font-medium">
+                                                    Page {pageData.page} of {pageData.totalPages} (
+                                                    {pageData.total} items)
+                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        disabled={pageData.page <= 1}
+                                                        onClick={() =>
+                                                            setPage((p) => Math.max(1, p - 1))
+                                                        }
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                                    >
+                                                        <ChevronLeft className="w-3.5 h-3.5" />
+                                                        Prev
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={
+                                                            pageData.page >= pageData.totalPages
+                                                        }
+                                                        onClick={() =>
+                                                            setPage((p) =>
+                                                                Math.min(pageData.totalPages, p + 1)
+                                                            )
+                                                        }
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                                    >
+                                                        Next
+                                                        <ChevronRight className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="text-center text-slate-500 py-14 text-sm bg-white rounded-2xl border border-dashed border-slate-200">
+                                        No resources match your current folder or filter.
+                                    </p>
                                 )}
-                            </>
-                        ) : (
-                            <p className="text-center text-slate-500 py-14 text-sm bg-white rounded-2xl border border-dashed border-slate-200">
-                                No resources match your current folder or filter.
-                            </p>
-                        )}
-                    </div>
-                </div>
+                            </div>
+                        </div>
+                    )}
+                </>
             )}
 
             {activeResource && (
@@ -905,6 +1248,19 @@ export default function ResourcesHub({
                             sort: sortBy,
                             page,
                         });
+                    }}
+                />
+            )}
+
+            {selectedPlan && (
+                <AllAccessCheckoutModal
+                    plan={selectedPlan}
+                    isSignedIn={isSignedIn}
+                    userEmail={userEmail}
+                    onClose={() => setSelectedPlan(null)}
+                    onCompleted={() => {
+                        setSelectedPlan(null);
+                        setSection("access");
                     }}
                 />
             )}
